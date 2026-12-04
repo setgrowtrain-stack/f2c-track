@@ -13,13 +13,13 @@ var APP_URL = 'https://setgrowtrain-stack.github.io/f2c-track/';
 var SESSION_DAYS = 365;
 var CODE_MINUTES = 10;
 var CONSENT_VERSION = '1';
-var VERSION = '1.0.5';
+var VERSION = '1.0.7';
 var REPLY_TO = 'nruffin@theruffingroup.com';
 
 var GROUPS = ['Sprints', 'Hurdles', 'Distance', 'Jumps', 'Throws', 'Multi'];
 
 var TABS = {
-  Users:      ['Email', 'Name', 'Role', 'Group', 'Parent of', 'Active', 'Added', 'Grad year'],
+  Users:      ['Email', 'Name', 'Role', 'Group', 'Parent of', 'Active', 'Added', 'Grad year', 'Also athlete', 'Events', 'Notes'],
   Sessions:   ['Token hash', 'Email', 'Created', 'Expires'],
   Consents:   ['Email', 'Typed name', 'Role', 'For athletes', 'When', 'Version'],
   Updates:    ['Id', 'When', 'Title', 'Body', 'By', 'Emailed', 'Active'],
@@ -227,7 +227,7 @@ function users_() {
     out.push({
       email: email, name: String(v[i][1] || email), role: /^(coach|parent)$/.test(role) ? role : 'athlete',
       group: String(v[i][3] || ''), parentOf: String(v[i][4] || '').toLowerCase().split(/[,\s]+/).filter(String),
-      active: !(v[i][5] === false || String(v[i][5]).toUpperCase() === 'FALSE'), grad: String(v[i][7] || ''), row: i + 1
+      active: !(v[i][5] === false || String(v[i][5]).toUpperCase() === 'FALSE'), grad: String(v[i][7] || ''), trains: v[i][8] === true || String(v[i][8]).toUpperCase() === 'TRUE', events: String(v[i][9] || ''), notes: String(v[i][10] || ''), pending: /@pending\.f2c$/.test(email), row: i + 1
     });
   }
   return out;
@@ -241,7 +241,7 @@ function getUser_(email) {
 
 /** Athlete emails this user may see. Coaches: everyone. Athletes: self. Parents: their kids. */
 function visible_(u, all) {
-  if (u.role === 'coach') return all.filter(function (x) { return x.role === 'athlete'; }).map(function (x) { return x.email; });
+  if (u.role === 'coach') return all.filter(function (x) { return x.role === 'athlete' || x.trains; }).map(function (x) { return x.email; });
   if (u.role === 'parent') return u.parentOf.slice();
   return [u.email];
 }
@@ -250,18 +250,24 @@ function addPerson(token, p) {
   var me = coach_(token);
   p = p || {};
   var email = String(p.email || '').trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw err_('bad_email', 'That email address doesn\'t look right.');
   var role = /^(coach|parent)$/.test(p.role) ? p.role : 'athlete';
+  if (!email && role === 'athlete') {   // name only for now; the real email gets added later in the app
+    if (!String(p.name || '').trim()) throw err_('bad_name', 'Type their name.');
+    email = String(p.name).trim().toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '') + '.' + Date.now().toString(36).slice(-4) + '@pending.f2c';
+    p.invite = false;
+  }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw err_('bad_email', 'That email address doesn\'t look right.');
   var sh = sheet_('Users'), r = findRow_(sh, 1, email);
-  var row = [email, String(p.name || '').trim() || email, role, role === 'athlete' ? String(p.group || '') : '', role === 'parent' ? String(p.parentOf || '').toLowerCase() : '', true, new Date(), String(p.grad || '')];
+  var row = [email, String(p.name || '').trim() || email, role, role === 'athlete' ? String(p.group || '') : '', role === 'parent' ? String(p.parentOf || '').toLowerCase() : '', true, new Date(), String(p.grad || ''), '', String(p.events || ''), String(p.notes || '')];
   if (r) {
-    var old = sh.getRange(r, 1, 1, 8).getValues()[0];
+    var old = sh.getRange(r, 1, 1, 11).getValues()[0];
     row[6] = old[6] || row[6];
     if (role === 'parent' && old[4]) {   // a parent added again for a second kid keeps the first
       var kids = String(old[4]).toLowerCase().split(/[,\s]+/).concat(row[4].split(/[,\s]+/)).filter(String);
       row[4] = kids.filter(function (k, i) { return kids.indexOf(k) === i; }).join(', ');
     }
-    sh.getRange(r, 1, 1, 8).setValues([row]);
+    row[8] = old[8]; row[9] = row[9] || old[9]; row[10] = row[10] || old[10];
+    sh.getRange(r, 1, 1, 11).setValues([row]);
   } else sh.appendRow(row);
   if (p.invite) {
     try {
@@ -288,6 +294,9 @@ function updatePerson(token, email, f) {
   if (f.parentOf !== undefined) sh.getRange(r, 5).setValue(String(f.parentOf).toLowerCase());
   if (f.active !== undefined) sh.getRange(r, 6).setValue(!!f.active);
   if (f.grad !== undefined) sh.getRange(r, 8).setValue(String(f.grad));
+  if (f.events !== undefined) sh.getRange(r, 10).setValue(String(f.events));
+  if (f.notes !== undefined) sh.getRange(r, 11).setValue(String(f.notes));
+  if (f.email !== undefined && String(f.email).trim().toLowerCase() !== email) changeEmail_(email, String(f.email).trim().toLowerCase(), r);
   log_(me.email, 'update_person', email + ' ' + JSON.stringify(f));
   return true;
 }
@@ -339,6 +348,25 @@ function accessDecision(act, email, s) {
   return { done: 'approved', role: act, email: email };
 }
 
+
+/** Moves everything recorded under one email to another (used when a name-only athlete gets their real email). */
+function changeEmail_(from, to, userRow) {
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) throw err_('bad_email', 'That email address doesn\'t look right.');
+  if (findRow_(sheet_('Users'), 1, to)) throw err_('taken', to + ' is already on the team list.');
+  sheet_('Users').getRange(userRow, 1).setValue(to);
+  [['Times', 3], ['Attendance', 2], ['Readiness', 2], ['WarmupLog', 2], ['Results', 3], ['Heats', 5], ['Heats', 6], ['Heats', 7], ['Consents', 1], ['Seen', 2]].forEach(function (x) {
+    var sh = sheet_(x[0]), n = sh.getLastRow(); if (n < 2) return;
+    var rg = sh.getRange(2, x[1], n - 1, 1), v = rg.getValues(), hit = false;
+    v.forEach(function (row) { if (String(row[0]).toLowerCase() === from) { row[0] = to; hit = true; } });
+    if (hit) rg.setValues(v);
+  });
+  var res = sheet_('Results'), rn = res.getLastRow();
+  if (rn > 1) { var kr = res.getRange(2, 1, rn - 1, 1), kv = kr.getValues(); kv.forEach(function (row) { row[0] = String(row[0]).split('|' + from + '|').join('|' + to + '|'); }); kr.setValues(kv); }
+  var us = sheet_('Users'), un = us.getLastRow();
+  if (un > 1) { var pr = us.getRange(2, 5, un - 1, 1), pv = pr.getValues(); pv.forEach(function (row) { row[0] = String(row[0]).split(from).join(to); }); pr.setValues(pv); }
+  log_(to, 'email_changed', from + ' -> ' + to);
+}
+
 /* -------------------------------------------------------------- consent */
 
 function consentsByEmail_() {
@@ -370,7 +398,7 @@ function load(token) {
 
   var people = all.filter(function (x) { return x.active && (isCoach || inVis(x.email) || x.email === u.email || x.role === 'coach'); })
     .map(function (x) {
-      var o = { email: x.email, name: x.name, role: x.role, group: x.group, grad: x.grad };
+      var o = { email: x.email, name: x.name, role: x.role, group: x.group, grad: x.grad, trains: x.trains, events: x.events, notes: x.notes, pending: x.pending };
       if (isCoach) {
         o.parentOf = x.parentOf;
         o.consent = !!consents[x.email];

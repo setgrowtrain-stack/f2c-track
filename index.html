@@ -76,7 +76,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD = '1.1.1';
+var BUILD = '1.1.3';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = 'today', SAVING = 0;
@@ -98,7 +98,7 @@ function niceDay(s) {
 function first(n) { return String(n || '').split(' ')[0]; }
 function toast(m, ms) { var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function () { t.remove(); }, ms || 2400); }
 function person(email) { email = String(email || '').toLowerCase(); return (D.people || []).filter(function (p) { return p.email === email; })[0] || { email: email, name: email }; }
-function athletes() { return D.people.filter(function (p) { return p.role === 'athlete' && !p.inactive; }).sort(function (a, b) { return a.name.localeCompare(b.name); }); }
+function athletes() { return D.people.filter(function (p) { return (p.role === 'athlete' || p.trains) && !p.inactive; }).sort(function (a, b) { return a.name.localeCompare(b.name); }); }
 function myAthletes() { if (D.me.role === 'coach') return athletes(); if (D.me.role === 'parent') return D.me.parentOf.map(person); return [person(D.me.email)]; }
 function groupsOf(email) { return String(person(email).group || '').split(/\s*,\s*/).filter(String); }
 function isCoach() { return D && D.me.role === 'coach'; }
@@ -844,7 +844,7 @@ function rTeam() {
     if (!by[g]) return;
     h += '<h2>' + esc(g) + ' <span class="muted small">' + by[g].length + '</span></h2><div class="pilist">' + by[g].map(function (a) {
       var r = readyToday(a.email), dot = r && r.pain ? 'r' : !a.parentConsent ? 'y' : '';
-      var s = []; if (!a.parentConsent) s.push('No parent OK yet'); if (r && r.pain) s.push('Pain: ' + (r.where || 'yes')); s.push('Warmups this week: ' + weekWarmups(a.email).length);
+      var s = []; if (a.pending) s.push('No email yet'); if (a.events) s.push(a.events); if (!a.parentConsent && !a.pending) s.push('No parent OK yet'); if (r && r.pain) s.push('Pain: ' + (r.where || 'yes')); s.push('Warmups this week: ' + weekWarmups(a.email).length);
       return '<div class="pirow" data-p="' + esc(a.email) + '"><span class="ic">🏃</span><div class="tx"><div class="t">' + esc(a.name) + (a.grad ? ' <span class="muted small">' + esc(a.grad) + '</span>' : '') + '</div><div class="s">' + esc(s.join(' · ')) + '</div></div>' + (dot ? '<span class="dot ' + dot + '"></span>' : '') + '<span class="chev">›</span></div>';
     }).join('') + '</div>';
   });
@@ -863,9 +863,9 @@ function personForm(pre) {
   pre = pre || {};
   var ath = athletes();
   openSheet('Add someone', '<label>They are a</label><div class="seg" id="rl">' + [['athlete', 'Athlete'], ['parent', 'Parent'], ['coach', 'Coach']].map(function (r) { return '<button data-v="' + r[0] + '"' + ((pre.role || 'athlete') === r[0] ? ' class="on"' : '') + '>' + r[1] + '</button>'; }).join('') + '</div>' +
-    '<label>Full name</label><input id="nm" autocomplete="off" value="' + esc(pre.name || '') + '"><label>Email (what they sign in with)</label><input id="em" type="email" inputmode="email" autocomplete="off" value="' + esc(pre.email || '') + '">' +
+    '<label>Full name</label><input id="nm" autocomplete="off" value="' + esc(pre.name || '') + '"><label>Email (what they sign in with; athletes can wait)</label><input id="em" type="email" inputmode="email" autocomplete="off" value="' + esc(pre.email || '') + '">' +
     '<div id="ag"><label>Event group</label><div class="seg" id="gp">' + D.groups.map(function (g) { return '<button data-v="' + g + '">' + g + '</button>'; }).join('') + '</div><div class="muted small" style="margin-top:4px">Tap more than one if they do more than one.</div>' +
-    '<label>Graduation year (optional)</label><input id="gr" inputmode="numeric" placeholder="2028"></div>' +
+    '<label>Graduation year (optional)</label><input id="gr" inputmode="numeric" placeholder="2028"><label>Events they plan to run (optional)</label><input id="evs" placeholder="100, 200, 4x100"></div>' +
     '<div id="pg" style="display:none"><label>Parent of</label>' + (ath.length ? ath.map(function (a) { return '<label class="chk"><input type="checkbox" data-kid="' + esc(a.email) + '"' + (pre.kid === a.email ? ' checked' : '') + '> ' + esc(a.name) + '</label>'; }).join('') : '<div class="muted small">Add the athlete first.</div>') + '</div>' +
     '<label class="chk"><input type="checkbox" id="inv" checked> Email them a welcome with the app link</label>' +
     '<div style="margin-top:12px"><button class="btn wide" id="sv">Add</button></div>', function (bd) {
@@ -876,9 +876,11 @@ function personForm(pre) {
       sync();
       $('#sv', bd).onclick = function () {
         var p = { role: role, name: $('#nm', bd).value.trim(), email: $('#em', bd).value.trim(), invite: $('#inv', bd).checked,
-          group: Object.keys(gsel).filter(function (g) { return gsel[g]; }).join(', '), grad: $('#gr', bd).value.trim(),
+          group: Object.keys(gsel).filter(function (g) { return gsel[g]; }).join(', '), grad: $('#gr', bd).value.trim(), events: $('#evs', bd).value.trim(),
           parentOf: $$('[data-kid]', bd).filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.kid; }).join(', ') };
-        if (!p.name || !p.email) return toast('Name and email are both needed.');
+        if (!p.name) return toast('Type their name.');
+        if (!p.email && role !== 'athlete') return toast('An email is needed for parents and coaches.');
+        if (!p.email) p.invite = false;
         if (role === 'parent' && !p.parentOf) return toast('Pick which athlete they\'re the parent of.');
         var b = this; b.disabled = true;
         authed('addPerson', p).then(function () { closeSheet(); toast(p.name + ' added.' + (p.invite ? ' Welcome email sent.' : '')); refresh(); }).catch(function (e) { fail(e); b.disabled = false; });
@@ -892,6 +894,10 @@ function personSheet(email) {
     h += '<div class="card" style="margin-top:10px"><div>Parent OK: ' + (p.parentConsent ? '<span style="color:var(--green)">Yes</span>' : '<span style="color:var(--yellow)">Not yet</span>') + ' · Athlete agreed: ' + (p.consent ? 'Yes' : 'Not yet') + '</div>' +
       '<div class="muted small" style="margin-top:4px">Parents: ' + (parents.length ? esc(parents.map(function (x) { return x.name; }).join(', ')) : 'none added') + '</div>' +
       '<div style="margin-top:8px"><button class="btn alt sm" id="addpar">+ Add a parent</button></div></div>' +
+      '<div class="card"><label style="margin-top:0">Email' + (p.pending ? ' <span style="color:var(--yellow)">(not added yet, so they can\'t sign in)</span>' : '') + '</label><input id="pem" type="email" value="' + (p.pending ? '' : esc(p.email)) + '" placeholder="Add when you have it">' +
+      '<div class="row2"><div><label>Grad year</label><input id="pgr" inputmode="numeric" value="' + esc(p.grad || '') + '"></div><div><label>Events</label><input id="pev" value="' + esc(p.events || '') + '" placeholder="100, 200"></div></div>' +
+      '<label>Notes from your talk with them</label><textarea id="pno" style="min-height:60px" placeholder="Goals, past times, injuries, schedule">' + esc(p.notes || '') + '</textarea>' +
+      '<div style="margin-top:8px"><button class="btn sm" id="psv">Save details</button></div></div>' +
       '<label>Event group</label><div class="seg" id="gp">' + D.groups.map(function (g) { return '<button data-v="' + g + '"' + (groupsOf(email).indexOf(g) >= 0 ? ' class="on"' : '') + '>' + g + '</button>'; }).join('') + '</div>';
     var rr = D.readiness.filter(function (r) { return r.athlete === email; }).slice(-5).reverse();
     if (rr.length) h += '<h3>Recent daily checks</h3><table class="res">' + rr.map(function (r) { return '<tr><td>' + esc(niceDay(r.date)) + '</td><td>Sore ' + r.soreness + '/5</td><td>' + (r.sleep >= 9 ? '9+' : r.sleep) + ' h</td><td>' + (r.pain ? '<span style="color:var(--red)">Pain</span> ' + esc(r.where) : '') + '</td></tr>'; }).join('') + '</table>';
@@ -903,6 +909,12 @@ function personSheet(email) {
     var gp = $('#gp', bd);
     if (gp) $$('button', gp).forEach(function (b) { b.onclick = function () { b.classList.toggle('on'); var g = $$('button.on', gp).map(function (x) { return x.dataset.v; }).join(', '); authed('updatePerson', email, { group: g }).then(function () { p.group = g; toast('Group saved.', 1200); }).catch(fail); }; });
     var ap = $('#addpar', bd); if (ap) ap.onclick = function () { personForm({ role: 'parent', kid: email }); };
+    var psv = $('#psv', bd); if (psv) psv.onclick = function () {
+      var f = { grad: $('#pgr', bd).value.trim(), events: $('#pev', bd).value.trim(), notes: $('#pno', bd).value }, em = $('#pem', bd).value.trim().toLowerCase();
+      if (em && em !== email) f.email = em;
+      psv.disabled = true;
+      authed('updatePerson', email, f).then(function () { toast(f.email ? 'Saved. They can sign in with ' + f.email + ' now.' : 'Saved.'); closeSheet(); refresh(); }).catch(function (e) { fail(e); psv.disabled = false; });
+    };
     var act = $('#act', bd); if (act) act.onclick = function () {
       if (!p.inactive && act.dataset.sure !== '1') { act.dataset.sure = '1'; act.textContent = 'Tap again to remove ' + first(p.name); return; }
       authed('updatePerson', email, { active: !!p.inactive }).then(function () { closeSheet(); toast(p.inactive ? 'Back on the team.' : 'Removed. They can\'t sign in now.'); refresh(); }).catch(fail);
