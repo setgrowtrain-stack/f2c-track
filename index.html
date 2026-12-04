@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fit 2 Compete Track</title>
-<meta name="theme-color" content="#141414">
+<meta name="theme-color" content="#eaf3fc">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="F2C Track">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <style>
-:root{--bg:#141414;--card:#1e1e22;--card2:#26262c;--line:#33333b;--text:#f3f3f5;--dim:#a2a2ad;--blue:#1e6bff;--blue2:#4d8bff;--green:#2fbf71;--yellow:#f2b632;--red:#ef4b4b}
+:root{--bg:#eaf3fc;--card:#ffffff;--card2:#f3f7fc;--line:#d6e2ef;--text:#0f172a;--dim:#475569;--blue:#1e6bff;--blue2:#1557d6;--green:#15803d;--yellow:#c27c00;--red:#e11d48;--shadow:0 1px 2px rgba(15,23,42,.06),0 4px 16px rgba(30,64,120,.08);color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
 body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
@@ -21,7 +21,7 @@ header .logo{font-weight:800;font-size:20px;letter-spacing:.5px}header .logo b{c
 header .who{margin-left:auto;color:var(--dim);font-size:13px;text-align:right}
 main{padding:14px 14px 30px;max-width:720px;margin:0 auto}
 h2{font-size:19px;margin:18px 2px 10px}h3{font-size:16px;margin:14px 2px 8px;color:var(--dim);font-weight:600}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:var(--shadow)}
 .muted{color:var(--dim);font-size:14px}.small{font-size:13px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:11px;padding:12px 16px;font-size:16px;font-weight:600;background:var(--blue);color:#fff;cursor:pointer;min-height:46px}
 .btn.alt{background:var(--card2);color:var(--text);border:1px solid var(--line)}.btn.red{background:var(--red)}.btn.wide{width:100%}.btn.sm{padding:8px 12px;min-height:36px;font-size:14px}
@@ -29,24 +29,24 @@ h2{font-size:19px;margin:18px 2px 10px}h3{font-size:16px;margin:14px 2px 8px;col
 .row2{display:flex;gap:10px}.row2>*{flex:1}
 input,select,textarea{width:100%;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:16px;font-family:inherit}
 textarea{min-height:90px;resize:vertical}label{display:block;font-size:14px;color:var(--dim);margin:10px 2px 5px}
-.pilist{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:12px}
+.pilist{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:12px;box-shadow:var(--shadow)}
 .pirow{display:flex;align-items:center;gap:12px;padding:13px 14px;border-top:1px solid var(--line);cursor:pointer}
 .pirow:first-child{border-top:0}.pirow .ic{font-size:20px;width:26px;text-align:center}.pirow .tx{flex:1;min-width:0}
 .pirow .t{font-weight:600}.pirow .s{color:var(--dim);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pirow .chev{color:var(--dim);font-size:20px}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}.dot.g{background:var(--green)}.dot.y{background:var(--yellow)}.dot.r{background:var(--red)}.dot.b{background:var(--blue)}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:20px;background:var(--card2);border:1px solid var(--line);color:var(--dim);margin-right:4px}
-.tag.blue{background:rgba(30,107,255,.15);border-color:var(--blue);color:var(--blue2)}
-nav{position:fixed;bottom:0;left:0;right:0;z-index:6;background:#0f0f11;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+.tag.blue{background:#e8f0ff;border-color:#b9cffb;color:var(--blue2)}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:6;background:#ffffff;box-shadow:0 -2px 12px rgba(30,64,120,.06);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;background:none;border:0;color:var(--dim);padding:9px 0 8px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
 nav button .i{font-size:21px}nav button.on{color:var(--blue2)}
 nav button .badge{position:absolute;top:5px;left:55%;background:var(--red);color:#fff;border-radius:10px;font-size:10px;padding:1px 5px}
-.sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheetbg{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:var(--bg);width:100%;max-width:720px;max-height:92vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;border:1px solid var(--line);border-bottom:0}
 .sheet .hd{display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}.sheet .hd b{flex:1;font-size:17px}
 .sheet .hd button{background:var(--card2);border:0;color:var(--text);border-radius:50%;width:34px;height:34px;font-size:18px}
 .sheet .bd{overflow:auto;padding:14px 16px calc(24px + env(safe-area-inset-bottom))}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));background:#2a2a31;border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:40;font-size:14px;max-width:90%}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));background:#0f172a;color:#fff;border:0;padding:10px 16px;border-radius:12px;z-index:40;font-size:14px;max-width:90%}
 .reps{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.reps input{width:76px;text-align:center;padding:9px 4px}
 .chk{display:flex;align-items:center;gap:8px;font-size:15px;margin:8px 0}.chk input{width:22px;height:22px;accent-color:var(--blue)}
 .seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1;min-width:44px;background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px 4px;font-size:15px}
@@ -71,7 +71,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = '';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD = '1.0.0';
+var BUILD = '1.0.1';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = 'today', SAVING = 0;
@@ -574,7 +574,7 @@ function eventHistory(email, ev) {
   if (vals.length >= 2) {
     var pts = list.slice().reverse().filter(function (t) { return markVal(ev, t.mark) != null; }), mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals), W = 300, H = 110;
     var xy = pts.map(function (t, k) { var v = markVal(ev, t.mark), y = mx === mn ? H / 2 : (isField(ev) ? (mx - v) : (v - mn)) / (mx - mn) * (H - 20) + 10; return [10 + k * (W - 20) / Math.max(1, pts.length - 1), y]; });
-    chart = '<div class="card"><svg viewBox="0 0 ' + W + ' ' + H + '" width="100%"><polyline fill="none" stroke="#4d8bff" stroke-width="3" points="' + xy.map(function (p) { return p.join(','); }).join(' ') + '"/>' + xy.map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="4" fill="#4d8bff"/>'; }).join('') + '</svg><div class="muted small">Higher on the chart is better. Oldest on the left.</div></div>';
+    chart = '<div class="card"><svg viewBox="0 0 ' + W + ' ' + H + '" width="100%"><polyline fill="none" stroke="#1e6bff" stroke-width="3" points="' + xy.map(function (p) { return p.join(','); }).join(' ') + '"/>' + xy.map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="4" fill="#1e6bff"/>'; }).join('') + '</svg><div class="muted small">Higher on the chart is better. Oldest on the left.</div></div>';
   }
   openSheet(ev + ': ' + first(person(email).name), chart + '<table class="res"><tr><th>Date</th><th>Mark</th><th></th><th></th></tr>' + list.map(function (t) {
     return '<tr><td>' + esc(niceDay(t.date)) + (t.meet ? '<div class="muted small">' + esc(t.meet) + '</div>' : '') + '</td><td><b>' + esc(t.mark) + '</b></td><td class="muted small">' + (isField(ev) ? '' : esc(t.timing === 'FAT' ? 'FAT' : 'Hand')) + '</td><td>' + (canDel ? '<button class="btn alt sm" data-del="' + esc(t.id) + '">✕</button>' : '') + '</td></tr>';
