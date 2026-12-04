@@ -4,27 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fit 2 Compete Track</title>
-<meta name="theme-color" content="#eaf3fc">
+<meta name="theme-color" content="#08101d">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Lato:wght@400;700;900&display=swap" rel="stylesheet">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="F2C Track">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <style>
-:root{--bg:#eaf3fc;--card:#ffffff;--card2:#f3f7fc;--line:#d6e2ef;--text:#0f172a;--dim:#475569;--blue:#1e6bff;--blue2:#1557d6;--green:#15803d;--yellow:#c27c00;--red:#e11d48;--shadow:0 1px 2px rgba(15,23,42,.06),0 4px 16px rgba(30,64,120,.08);color-scheme:light}
+:root{--bg:#1a2740;--card:#23324f;--card2:#141f33;--line:#2f3d5c;--text:#e6edf6;--dim:#9aa8bb;--blue:#5ccfe9;--blue2:#5ccfe9;--on:#06202b;--green:#34c77b;--yellow:#f0b44c;--red:#f05252;--head:#08101d;--shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.35);--display:"Montserrat",Arial,sans-serif;--body:"Lato",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 var(--body)}
 body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
-header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
-header .logo{font-weight:800;font-size:20px;letter-spacing:.5px}header .logo b{color:var(--blue)}
+header{position:sticky;top:0;z-index:5;background:var(--head);padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+header .logo{font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:.5px;line-height:1.1}header .logo b{color:var(--blue)}header .logo small{display:block;font-size:11px;font-weight:700;letter-spacing:2.5px;color:var(--dim);margin-top:3px}
 header .who{margin-left:auto;color:var(--dim);font-size:13px;text-align:right}
 main{padding:14px 14px 30px;max-width:720px;margin:0 auto}
-h2{font-size:19px;margin:18px 2px 10px}h3{font-size:16px;margin:14px 2px 8px;color:var(--dim);font-weight:600}
+h2{font-family:var(--display);font-size:17px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;margin:20px 2px 10px}h3{font-family:var(--display);font-size:13px;margin:14px 2px 8px;color:var(--dim);font-weight:700;text-transform:uppercase;letter-spacing:1.5px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:var(--shadow)}
 .muted{color:var(--dim);font-size:14px}.small{font-size:13px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:11px;padding:12px 16px;font-size:16px;font-weight:600;background:var(--blue);color:#fff;cursor:pointer;min-height:46px}
-.btn.alt{background:var(--card2);color:var(--text);border:1px solid var(--line)}.btn.red{background:var(--red)}.btn.wide{width:100%}.btn.sm{padding:8px 12px;min-height:36px;font-size:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:11px;padding:12px 16px;font-size:16px;font-weight:600;background:var(--blue);color:var(--on);cursor:pointer;min-height:46px;font-family:var(--body);font-weight:700}
+.btn.alt{background:var(--card2);color:var(--text);border:1px solid var(--line)}.btn.red{background:var(--red);color:#fff}.btn.wide{width:100%}.btn.sm{padding:8px 12px;min-height:36px;font-size:14px}
 .btn:disabled{opacity:.5}
 .row2{display:flex;gap:10px}.row2>*{flex:1}
 input,select,textarea{width:100%;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:16px;font-family:inherit}
@@ -36,25 +38,25 @@ textarea{min-height:90px;resize:vertical}label{display:block;font-size:14px;colo
 .pirow .chev{color:var(--dim);font-size:20px}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}.dot.g{background:var(--green)}.dot.y{background:var(--yellow)}.dot.r{background:var(--red)}.dot.b{background:var(--blue)}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:20px;background:var(--card2);border:1px solid var(--line);color:var(--dim);margin-right:4px}
-.tag.blue{background:#e8f0ff;border-color:#b9cffb;color:var(--blue2)}
-nav{position:fixed;bottom:0;left:0;right:0;z-index:6;background:#ffffff;box-shadow:0 -2px 12px rgba(30,64,120,.06);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+.tag.blue{background:rgba(92,207,233,.14);border-color:rgba(92,207,233,.5);color:var(--blue)}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:6;background:var(--head);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;background:none;border:0;color:var(--dim);padding:9px 0 8px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
-nav button .i{font-size:21px}nav button.on{color:var(--blue2)}
+nav button .i{font-size:21px}nav button.on{color:#fff;font-weight:700}nav button.on .i{filter:drop-shadow(0 0 6px rgba(92,207,233,.6))}
 nav button .badge{position:absolute;top:5px;left:55%;background:var(--red);color:#fff;border-radius:10px;font-size:10px;padding:1px 5px}
-.sheetbg{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:var(--bg);width:100%;max-width:720px;max-height:92vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;border:1px solid var(--line);border-bottom:0}
 .sheet .hd{display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}.sheet .hd b{flex:1;font-size:17px}
 .sheet .hd button{background:var(--card2);border:0;color:var(--text);border-radius:50%;width:34px;height:34px;font-size:18px}
 .sheet .bd{overflow:auto;padding:14px 16px calc(24px + env(safe-area-inset-bottom))}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));background:#0f172a;color:#fff;border:0;padding:10px 16px;border-radius:12px;z-index:40;font-size:14px;max-width:90%}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));background:#08101d;color:#fff;border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:40;font-size:14px;max-width:90%}
 .reps{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.reps input{width:76px;text-align:center;padding:9px 4px}
 .chk{display:flex;align-items:center;gap:8px;font-size:15px;margin:8px 0}.chk input{width:22px;height:22px;accent-color:var(--blue)}
 .seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1;min-width:44px;background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px 4px;font-size:15px}
-.seg button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.seg button.on{background:var(--blue);border-color:var(--blue);color:var(--on);font-weight:700}
 .big{font-size:30px;font-weight:800}
 .wm{position:fixed;inset:0;background:var(--bg);z-index:30;display:flex;flex-direction:column;padding:calc(16px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom))}
 .wm .top{display:flex;justify-content:space-between;color:var(--dim);font-size:14px}.wm .bar{height:6px;background:var(--card2);border-radius:3px;margin:10px 0 18px;overflow:hidden}.wm .bar i{display:block;height:100%;background:var(--blue)}
-.wm .nm{font-size:32px;font-weight:800;margin:6px 0}.wm .dose{font-size:22px;color:var(--blue2);font-weight:700}.wm .cue{font-size:18px;margin-top:16px;line-height:1.5}
+.wm .nm{font-family:var(--display);font-size:30px;font-weight:800;margin:6px 0;text-transform:uppercase}.wm .dose{font-size:22px;color:var(--blue2);font-weight:700}.wm .cue{font-size:18px;margin-top:16px;line-height:1.5}
 .wm .clock{font-size:46px;font-weight:800;text-align:center;margin:auto 0 14px;font-variant-numeric:tabular-nums}
 .att{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.att span{flex:1}
 table.res{width:100%;border-collapse:collapse;font-size:14px}table.res td,table.res th{border-top:1px solid var(--line);padding:7px 4px;text-align:left;vertical-align:top}
@@ -64,14 +66,14 @@ a{color:var(--blue2)}
 </style>
 </head>
 <body>
-<header><div class="logo">F<b>2</b>C <span style="font-weight:600;font-size:15px;color:var(--dim)">Track</span></div><div class="who" id="who"></div></header>
+<header><div class="logo">FIT <b>2</b> COMPETE<small>TRACK TEAM</small></div><div class="who" id="who"></div></header>
 <main id="main"><div class="empty">Loading…</div></main>
 <nav id="nav" style="display:none"></nav>
 
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = '';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD = '1.0.1';
+var BUILD = '1.0.2';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = 'today', SAVING = 0;
@@ -574,7 +576,7 @@ function eventHistory(email, ev) {
   if (vals.length >= 2) {
     var pts = list.slice().reverse().filter(function (t) { return markVal(ev, t.mark) != null; }), mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals), W = 300, H = 110;
     var xy = pts.map(function (t, k) { var v = markVal(ev, t.mark), y = mx === mn ? H / 2 : (isField(ev) ? (mx - v) : (v - mn)) / (mx - mn) * (H - 20) + 10; return [10 + k * (W - 20) / Math.max(1, pts.length - 1), y]; });
-    chart = '<div class="card"><svg viewBox="0 0 ' + W + ' ' + H + '" width="100%"><polyline fill="none" stroke="#1e6bff" stroke-width="3" points="' + xy.map(function (p) { return p.join(','); }).join(' ') + '"/>' + xy.map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="4" fill="#1e6bff"/>'; }).join('') + '</svg><div class="muted small">Higher on the chart is better. Oldest on the left.</div></div>';
+    chart = '<div class="card"><svg viewBox="0 0 ' + W + ' ' + H + '" width="100%"><polyline fill="none" stroke="#5ccfe9" stroke-width="3" points="' + xy.map(function (p) { return p.join(','); }).join(' ') + '"/>' + xy.map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="4" fill="#5ccfe9"/>'; }).join('') + '</svg><div class="muted small">Higher on the chart is better. Oldest on the left.</div></div>';
   }
   openSheet(ev + ': ' + first(person(email).name), chart + '<table class="res"><tr><th>Date</th><th>Mark</th><th></th><th></th></tr>' + list.map(function (t) {
     return '<tr><td>' + esc(niceDay(t.date)) + (t.meet ? '<div class="muted small">' + esc(t.meet) + '</div>' : '') + '</td><td><b>' + esc(t.mark) + '</b></td><td class="muted small">' + (isField(ev) ? '' : esc(t.timing === 'FAT' ? 'FAT' : 'Hand')) + '</td><td>' + (canDel ? '<button class="btn alt sm" data-del="' + esc(t.id) + '">✕</button>' : '') + '</td></tr>';
