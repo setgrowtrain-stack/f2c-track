@@ -1,0 +1,542 @@
+/**
+ * Fit 2 Compete Track: Google Apps Script backend
+ * A Ruffin Group sponsored training group. Coaches: Nicholas and Deidra Ruffin.
+ *
+ * Runs under nruffin@theruffingroup.com. Storage is the Sheet this script is bound to.
+ * Screens: static page on GitHub Pages (setgrowtrain-stack/f2c-track), calling doPost with {fn, args}.
+ * Sign-in: 6-digit code emailed to the address. Only people a coach adds can sign in.
+ * Roles: coach, athlete, parent (parent sees only their own kids, view only).
+ */
+
+var APP_NAME = 'Fit 2 Compete Track';
+var APP_URL = 'https://setgrowtrain-stack.github.io/f2c-track/';
+var SESSION_DAYS = 120;
+var CODE_MINUTES = 10;
+var CONSENT_VERSION = '1';
+var VERSION = '1.0.0';
+
+var GROUPS = ['Sprints', 'Hurdles', 'Distance', 'Jumps', 'Throws', 'Multi'];
+
+var TABS = {
+  Users:      ['Email', 'Name', 'Role', 'Group', 'Parent of', 'Active', 'Added', 'Grad year'],
+  Sessions:   ['Token hash', 'Email', 'Created', 'Expires'],
+  Consents:   ['Email', 'Typed name', 'Role', 'For athletes', 'When', 'Version'],
+  Updates:    ['Id', 'When', 'Title', 'Body', 'By', 'Emailed', 'Active'],
+  Seen:       ['Update Id', 'Email', 'When'],
+  Workouts:   ['Id', 'Date', 'Group', 'Title', 'Items', 'Notes', 'By', 'Updated'],
+  Results:    ['Key', 'Workout Id', 'Athlete', 'Item', 'Values', 'Done', 'Note', 'Logged by', 'When'],
+  Warmups:    ['Order', 'Block', 'Name', 'Dose', 'Cues', 'Video', 'Active'],
+  WarmupLog:  ['Date', 'Athlete', 'Where', 'Done', 'Total', 'Minutes', 'When'],
+  Times:      ['Id', 'Date', 'Athlete', 'Event', 'Mark', 'Timing', 'Meet', 'By', 'When'],
+  Attendance: ['Date', 'Athlete', 'Present', 'By', 'When'],
+  Readiness:  ['Date', 'Athlete', 'Soreness', 'Sleep', 'Pain', 'Where', 'When'],
+  Log:        ['When', 'Email', 'Action', 'Detail']
+};
+
+/* Default doses: drills 20 m, swings 10 per side, until the coaches change them in the Warmups tab. */
+var WARMUP_SEED = [
+  ['Dynamic stretches', 'Knee hugs', '20 m', 'Pull one knee to your chest, rise up on the toes of the other foot, step, switch.'],
+  ['Dynamic stretches', 'Sweeps', '20 m', 'Done the team way. Watch the team demo video.'],
+  ['Dynamic stretches', 'Toy soldiers', '20 m', 'Straight leg kicks up toward the opposite hand. Tall chest, leg stays straight.'],
+  ['Dynamic stretches', 'Walking hurdle stretch', '20 m', 'Lift the knee up and out to the side over an imaginary hurdle, then bring it through.'],
+  ['Dynamic stretches', '3 way stretch', '10 per side', 'Done the team way. Watch the team demo video.'],
+  ['Dynamic stretches', 'Trunk twists', '10 per side', 'Feet planted, hips still, rotate the upper body side to side.'],
+  ['Dynamic stretches', 'Seated twist', '20 sec per side', 'Sit with legs straight out. Cross the left leg over the right and turn your body to the left. Switch sides.'],
+  ['Dynamic stretches', 'Hip lifts', '10', 'Done the team way. Watch the team demo video.'],
+  ['Dynamic stretches', 'Hip pull', '10 per side', 'Done the team way. Watch the team demo video.'],
+  ['Dynamic stretches', 'Hurdle stretch', '20 sec per side', 'Seated, one leg straight and one bent behind or to the side. Reach toward the straight leg.'],
+  ['Dynamic stretches', 'Forward/back/side hurdle stretch', '20 sec each way', 'From the hurdle position, reach forward, lean back, then reach to the side.'],
+  ['Dynamic stretches', 'Arm swings', '10 each way', 'Big circles forward and back, then across the body.'],
+  ['Dynamic stretches', 'Leg swings', '10 per side', 'Hold a fence or partner. Swing front to back, then side to side. Stay tall.'],
+  ['Dynamic stretches', 'Hip sit', '20 sec per side', 'Done the team way. Watch the team demo video.'],
+  ['Foot and form drills', 'Toe walks', '20 m', 'Walk high on the balls of the feet. Heels never touch.'],
+  ['Foot and form drills', 'Heel walks', '20 m', 'Walk on the heels, toes pulled up.'],
+  ['Foot and form drills', 'Whole foot walk', '20 m', 'Roll heel to toe slowly through the whole foot.'],
+  ['Foot and form drills', 'A stomps', '20 m', 'March with the knee up, toe up, and drive the foot down under the hip.'],
+  ['Foot and form drills', 'A skips', '20 m', 'Skip with the knee to hip height, toe up, opposite arm drives. Land under the hip.'],
+  ['Foot and form drills', 'B skips', '20 m', 'A skip, then extend the leg and paw it back down under the hip.'],
+  ['Foot and form drills', 'C skips', '20 m', 'Done the team way. Watch the team demo video.'],
+  ['Foot and form drills', 'High knees', '20 m', 'Quick feet, knees to hip height, tall posture, arms driving.'],
+  ['Foot and form drills', 'Butt kicks', '20 m', 'Heels pull up under the glutes, quick ground contacts.'],
+  ['Advanced drills and plyos', 'A switches', '20 m', 'From the A position, switch legs fast in place or moving. Stay tall.'],
+  ['Advanced drills and plyos', 'Straight legs', '20 m', 'Legs stay straight, pull the ground back under you, quick contacts.'],
+  ['Advanced drills and plyos', 'Pogos (forward and back)', '20 contacts each way', 'Stiff ankles, bounce off the balls of the feet. Grass or turf at home.'],
+  ['Advanced drills and plyos', 'High skips', '20 m', 'Skip for height, drive the knee and the opposite arm up.'],
+  ['Advanced drills and plyos', 'Cycles', '20 m', 'Done the team way. Watch the team demo video.'],
+  ['Advanced drills and plyos', 'Bounds', '20 m', 'Long powerful strides, hang in the air, land under the hip. Grass or turf at home, fewer reps on non-practice days.']
+];
+
+/* Running events: lower mark is better. Field events: higher mark is better. */
+var FIELD_EVENTS = ['Long jump', 'Triple jump', 'High jump', 'Pole vault', 'Shot put', 'Discus', 'Javelin'];
+
+/* ---------------------------------------------------------------- web app */
+
+function doGet() {
+  return HtmlService.createHtmlOutput('<p style="font-family:Arial,sans-serif"><a href="' + APP_URL + '" target="_top">Open Fit 2 Compete Track</a></p>' +
+    '<script>window.top.location.href=' + JSON.stringify(APP_URL) + ';</script>').setTitle(APP_NAME);
+}
+
+var API = {
+  requestCode: requestCode, verifyCode: verifyCode, signOut: signOut,
+  load: load, acceptConsent: acceptConsent,
+  addPerson: addPerson, updatePerson: updatePerson,
+  postUpdate: postUpdate, removeUpdate: removeUpdate, markSeen: markSeen,
+  saveWorkout: saveWorkout, deleteWorkout: deleteWorkout, logResult: logResult,
+  logWarmup: logWarmup, saveWarmups: saveWarmups,
+  logTime: logTime, deleteTime: deleteTime,
+  saveAttendance: saveAttendance, saveReadiness: saveReadiness,
+  version: function () { return VERSION; }
+};
+
+function doPost(e) {
+  var out;
+  try {
+    var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    var fn = API.hasOwnProperty(body.fn) ? API[body.fn] : null;
+    if (!fn) throw err_('bad_request', 'Unknown request.');
+    var lock = null;
+    if (!/^(requestCode|load|version)$/.test(body.fn)) { lock = LockService.getScriptLock(); lock.waitLock(20000); }
+    try { out = { ok: true, result: fn.apply(null, Array.isArray(body.args) ? body.args : []) }; }
+    finally { if (lock) lock.releaseLock(); }
+  } catch (x) {
+    var m = String(x && x.message || x);
+    out = { ok: false, error: /^F2C:/.test(m) ? m : 'F2C:server_error:' + m };
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ------------------------------------------------------------------ setup */
+
+/** Run once from the script editor. Safe to run again: it never deletes data. */
+function setup() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  PropertiesService.getScriptProperties().setProperty('SHEET_ID', ss.getId());
+  Object.keys(TABS).forEach(function (name) {
+    var sh = ss.getSheetByName(name) || ss.insertSheet(name);
+    var head = TABS[name];
+    if (sh.getMaxColumns() < head.length) sh.insertColumnsAfter(sh.getMaxColumns(), head.length - sh.getMaxColumns());
+    sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold').setBackground('#0b1f4d').setFontColor('#ffffff');
+    sh.setFrozenRows(1);
+  });
+  [['Workouts', 'Date'], ['WarmupLog', 'Date'], ['Times', 'Date'], ['Attendance', 'Date'], ['Readiness', 'Date']].forEach(function (x) {
+    var sh = ss.getSheetByName(x[0]), col = TABS[x[0]].indexOf(x[1]) + 1;
+    sh.getRange(2, col, sh.getMaxRows() - 1, 1).setNumberFormat('@');
+  });
+  var d = ss.getSheetByName('Sheet1'); if (d && d.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(d);
+
+  var users = ss.getSheetByName('Users');
+  var owner = Session.getEffectiveUser().getEmail().toLowerCase();
+  if (!findRow_(users, 1, owner)) users.appendRow([owner, 'Nicholas Ruffin', 'coach', '', '', true, new Date(), '']);
+
+  var wu = ss.getSheetByName('Warmups');
+  if (wu.getLastRow() < 2) {
+    var rows = WARMUP_SEED.map(function (r, i) { return [i + 1, r[0], r[1], r[2], r[3], '', true]; });
+    wu.getRange(2, 1, rows.length, 7).setValues(rows);
+  }
+  log_(owner, 'setup', 'v' + VERSION);
+  return 'Setup done (v' + VERSION + ').';
+}
+
+/* ------------------------------------------------------------------ sign-in */
+
+function requestCode(email) {
+  email = String(email || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw err_('bad_email', 'That email address doesn\'t look right.');
+  var cache = CacheService.getScriptCache();
+  if (cache.get('wait:' + email)) throw err_('wait', 'A code was just sent. Wait a minute before asking for another.');
+  cache.put('wait:' + email, '1', 60);
+  var user = getUser_(email);
+  if (!user) { log_(email, 'code_denied', 'not on roster'); throw err_('not_added', 'This email isn\'t on the team list yet. Ask Coach Nicholas or Coach Deidra to add you.'); }
+  var code = String(Math.floor(100000 + Math.random() * 900000));
+  cache.put('code:' + email, hash_(email + ':' + code), CODE_MINUTES * 60);
+  cache.put('tries:' + email, '0', CODE_MINUTES * 60);
+  MailApp.sendEmail({
+    to: email, name: APP_NAME,
+    subject: APP_NAME + ' sign-in code: ' + code,
+    htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px"><p>Your ' + APP_NAME + ' sign-in code is:</p>' +
+      '<p style="font-size:28px;font-weight:bold;letter-spacing:4px">' + code + '</p>' +
+      '<p>It works for ' + CODE_MINUTES + ' minutes. If you didn\'t ask for it, ignore this email.</p></div>'
+  });
+  log_(email, 'code_sent', '');
+  return { sent: true };
+}
+
+function verifyCode(email, code) {
+  email = String(email || '').trim().toLowerCase();
+  code = String(code || '').replace(/\D/g, '');
+  var cache = CacheService.getScriptCache();
+  var want = cache.get('code:' + email), tries = Number(cache.get('tries:' + email) || 0);
+  if (!want) throw err_('expired', 'That code expired. Ask for a new one.');
+  if (tries >= 5) { cache.remove('code:' + email); throw err_('locked', 'Too many tries. Ask for a new code.'); }
+  if (hash_(email + ':' + code) !== want) { cache.put('tries:' + email, String(tries + 1), CODE_MINUTES * 60); throw err_('bad_code', 'That code didn\'t match. Check the email and try again.'); }
+  cache.remove('code:' + email);
+  if (!getUser_(email)) throw err_('denied', 'This email isn\'t on the team list.');
+  var token = Utilities.getUuid() + Utilities.getUuid().replace(/-/g, '');
+  var now = new Date();
+  sheet_('Sessions').appendRow([hash_(token), email, now, new Date(now.getTime() + SESSION_DAYS * 864e5)]);
+  log_(email, 'signed_in', '');
+  return { token: token };
+}
+
+function signOut(token) {
+  var sh = sheet_('Sessions'), h = hash_(token), r = findRow_(sh, 1, h);
+  if (r) sh.deleteRow(r);
+  CacheService.getScriptCache().remove('sess:' + h);
+  return true;
+}
+
+function auth_(token) {
+  if (!token) throw err_('signed_out', 'Please sign in.');
+  var h = hash_(token), cache = CacheService.getScriptCache(), email = cache.get('sess:' + h);
+  if (!email) {
+    var sh = sheet_('Sessions'), r = findRow_(sh, 1, h);
+    if (!r) throw err_('signed_out', 'Please sign in again.');
+    var row = sh.getRange(r, 1, 1, 4).getValues()[0];
+    if (new Date(row[3]).getTime() < Date.now()) { sh.deleteRow(r); throw err_('signed_out', 'Your sign-in expired. Please sign in again.'); }
+    email = String(row[1]).toLowerCase();
+    if (new Date(row[3]).getTime() - Date.now() < (SESSION_DAYS - 7) * 864e5) sh.getRange(r, 4).setValue(new Date(Date.now() + SESSION_DAYS * 864e5));
+    cache.put('sess:' + h, email, 600);
+  }
+  var user = getUser_(email);
+  if (!user) throw err_('signed_out', 'This email is no longer on the team list.');
+  return user;
+}
+
+function coach_(token) { var u = auth_(token); if (u.role !== 'coach') throw err_('denied', 'Only coaches can do that.'); return u; }
+
+/* ------------------------------------------------------------------ people */
+
+function users_() {
+  var v = sheet_('Users').getDataRange().getValues(), out = [];
+  for (var i = 1; i < v.length; i++) {
+    var email = String(v[i][0]).trim().toLowerCase(); if (!email) continue;
+    var role = String(v[i][2] || 'athlete').toLowerCase();
+    out.push({
+      email: email, name: String(v[i][1] || email), role: /^(coach|parent)$/.test(role) ? role : 'athlete',
+      group: String(v[i][3] || ''), parentOf: String(v[i][4] || '').toLowerCase().split(/[,\s]+/).filter(String),
+      active: !(v[i][5] === false || String(v[i][5]).toUpperCase() === 'FALSE'), grad: String(v[i][7] || ''), row: i + 1
+    });
+  }
+  return out;
+}
+
+function getUser_(email) {
+  var all = users_();
+  for (var i = 0; i < all.length; i++) if (all[i].email === email && all[i].active) return all[i];
+  return null;
+}
+
+/** Athlete emails this user may see. Coaches: everyone. Athletes: self. Parents: their kids. */
+function visible_(u, all) {
+  if (u.role === 'coach') return all.filter(function (x) { return x.role === 'athlete'; }).map(function (x) { return x.email; });
+  if (u.role === 'parent') return u.parentOf.slice();
+  return [u.email];
+}
+
+function addPerson(token, p) {
+  var me = coach_(token);
+  p = p || {};
+  var email = String(p.email || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw err_('bad_email', 'That email address doesn\'t look right.');
+  var role = /^(coach|parent)$/.test(p.role) ? p.role : 'athlete';
+  var sh = sheet_('Users'), r = findRow_(sh, 1, email);
+  var row = [email, String(p.name || '').trim() || email, role, role === 'athlete' ? String(p.group || '') : '', role === 'parent' ? String(p.parentOf || '').toLowerCase() : '', true, new Date(), String(p.grad || '')];
+  if (r) {
+    var old = sh.getRange(r, 1, 1, 8).getValues()[0];
+    row[6] = old[6] || row[6];
+    if (role === 'parent' && old[4]) {   // a parent added again for a second kid keeps the first
+      var kids = String(old[4]).toLowerCase().split(/[,\s]+/).concat(row[4].split(/[,\s]+/)).filter(String);
+      row[4] = kids.filter(function (k, i) { return kids.indexOf(k) === i; }).join(', ');
+    }
+    sh.getRange(r, 1, 1, 8).setValues([row]);
+  } else sh.appendRow(row);
+  if (p.invite) {
+    try {
+      MailApp.sendEmail({ to: email, name: APP_NAME, subject: 'You\'re on the Fit 2 Compete Track team app',
+        htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px"><p>Hi ' + esc_(String(p.name || '').split(' ')[0] || 'there') + ',</p>' +
+          '<p>' + esc_(me.name) + ' added you to the Fit 2 Compete Track app. You\'ll see workouts, warmups, your progress and team updates there.</p>' +
+          '<p><a href="' + APP_URL + '">Open the app</a> and sign in with this email address. We\'ll email you a code.</p>' +
+          '<p>On your phone, add it to your Home Screen so it opens like an app.</p></div>' });
+    } catch (x) { log_(me.email, 'invite_failed', String(x)); }
+  }
+  log_(me.email, 'add_person', email + ' ' + role);
+  return true;
+}
+
+function updatePerson(token, email, f) {
+  var me = coach_(token);
+  email = String(email || '').toLowerCase();
+  var sh = sheet_('Users'), r = findRow_(sh, 1, email);
+  if (!r) throw err_('not_found', 'That person isn\'t on the list.');
+  f = f || {};
+  if (f.name !== undefined) sh.getRange(r, 2).setValue(String(f.name));
+  if (f.group !== undefined) sh.getRange(r, 4).setValue(String(f.group));
+  if (f.parentOf !== undefined) sh.getRange(r, 5).setValue(String(f.parentOf).toLowerCase());
+  if (f.active !== undefined) sh.getRange(r, 6).setValue(!!f.active);
+  if (f.grad !== undefined) sh.getRange(r, 8).setValue(String(f.grad));
+  log_(me.email, 'update_person', email + ' ' + JSON.stringify(f));
+  return true;
+}
+
+/* -------------------------------------------------------------- consent */
+
+function consentsByEmail_() {
+  var v = sheet_('Consents').getDataRange().getValues(), out = {};
+  for (var i = 1; i < v.length; i++) if (String(v[i][5]) === CONSENT_VERSION) out[String(v[i][0]).toLowerCase()] = { name: String(v[i][1]), when: v[i][4] };
+  return out;
+}
+
+function acceptConsent(token, typedName) {
+  var u = auth_(token);
+  typedName = String(typedName || '').trim();
+  if (typedName.length < 3) throw err_('bad_name', 'Type your full name to agree.');
+  sheet_('Consents').appendRow([u.email, typedName, u.role, u.role === 'parent' ? u.parentOf.join(', ') : '', new Date(), CONSENT_VERSION]);
+  log_(u.email, 'consent', typedName);
+  return true;
+}
+
+/* ------------------------------------------------------------- one load */
+
+function rows_(name) { var v = sheet_(name).getDataRange().getValues(); v.shift(); return v; }
+function day_(d) { return d instanceof Date ? Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(d || ''); }
+function iso_(d) { return d instanceof Date ? d.toISOString() : String(d || ''); }
+
+function load(token) {
+  var u = auth_(token), all = users_(), vis = visible_(u, all), isCoach = u.role === 'coach';
+  var inVis = function (e) { return vis.indexOf(String(e).toLowerCase()) >= 0; };
+  var consents = consentsByEmail_();
+  var since = day_(new Date(Date.now() - 120 * 864e5));
+
+  var people = all.filter(function (x) { return x.active && (isCoach || inVis(x.email) || x.email === u.email || x.role === 'coach'); })
+    .map(function (x) {
+      var o = { email: x.email, name: x.name, role: x.role, group: x.group, grad: x.grad };
+      if (isCoach) {
+        o.parentOf = x.parentOf;
+        o.consent = !!consents[x.email];
+        if (x.role === 'athlete') o.parentConsent = all.some(function (p) { return p.role === 'parent' && p.parentOf.indexOf(x.email) >= 0 && consents[p.email]; });
+      }
+      return o;
+    });
+  if (isCoach) people = people.concat(all.filter(function (x) { return !x.active; }).map(function (x) { return { email: x.email, name: x.name, role: x.role, group: x.group, inactive: true }; }));
+
+  var groupsSeen = {};
+  vis.forEach(function (e) { var p = all.filter(function (x) { return x.email === e; })[0]; if (p) String(p.group).split(/\s*,\s*/).forEach(function (g) { if (g) groupsSeen[g] = 1; }); });
+  var wouts = rows_('Workouts').filter(function (r) {
+    var d = day_(r[1]); if (d < since) return false;
+    return isCoach || r[2] === 'All' || groupsSeen[r[2]];
+  }).map(function (r) { return { id: String(r[0]), date: day_(r[1]), group: String(r[2]), title: String(r[3]), items: parseJ_(r[4]) || [], notes: String(r[5] || ''), by: String(r[6] || '') }; });
+  var wids = {}; wouts.forEach(function (w) { wids[w.id] = 1; });
+
+  var results = rows_('Results').filter(function (r) { return wids[r[1]] && inVis(r[2]); })
+    .map(function (r) { return { workoutId: String(r[1]), athlete: String(r[2]), item: Number(r[3]), values: String(r[4] || ''), done: r[5] === true || String(r[5]).toUpperCase() === 'TRUE', note: String(r[6] || '') }; });
+
+  var seenRows = rows_('Seen'), seenMine = {}, seenBy = {};
+  seenRows.forEach(function (r) { var id = String(r[0]), e = String(r[1]).toLowerCase(); if (e === u.email) seenMine[id] = 1; (seenBy[id] = seenBy[id] || []).push(e); });
+  var updates = rows_('Updates').filter(function (r) { return !(r[6] === false || String(r[6]).toUpperCase() === 'FALSE'); })
+    .map(function (r) { var o = { id: String(r[0]), when: iso_(r[1]), title: String(r[2]), body: String(r[3]), by: String(r[4]), seen: !!seenMine[String(r[0])] }; if (isCoach) o.seenBy = seenBy[o.id] || []; return o; })
+    .reverse().slice(0, 60);
+
+  var warmups = rows_('Warmups').filter(function (r) { return !(r[6] === false || String(r[6]).toUpperCase() === 'FALSE') && r[2]; })
+    .map(function (r) { return { order: Number(r[0]) || 0, block: String(r[1]), name: String(r[2]), dose: String(r[3] || ''), cues: String(r[4] || ''), video: String(r[5] || '') }; })
+    .sort(function (a, b) { return a.order - b.order; });
+
+  var wlog = rows_('WarmupLog').filter(function (r) { return day_(r[0]) >= since && inVis(r[1]); })
+    .map(function (r) { return { date: day_(r[0]), athlete: String(r[1]), where: String(r[2]), done: Number(r[3]), total: Number(r[4]), minutes: Number(r[5]) || 0 }; });
+
+  var times = rows_('Times').filter(function (r) { return inVis(r[2]); })
+    .map(function (r) { return { id: String(r[0]), date: day_(r[1]), athlete: String(r[2]), event: String(r[3]), mark: String(r[4]), timing: String(r[5] || ''), meet: String(r[6] || '') }; });
+
+  var att = rows_('Attendance').filter(function (r) { return day_(r[0]) >= since && inVis(r[1]); })
+    .map(function (r) { return { date: day_(r[0]), athlete: String(r[1]), present: r[2] === true || String(r[2]).toUpperCase() === 'TRUE' }; });
+
+  var ready = rows_('Readiness').filter(function (r) { return day_(r[0]) >= day_(new Date(Date.now() - 30 * 864e5)) && inVis(r[1]); })
+    .map(function (r) { return { date: day_(r[0]), athlete: String(r[1]), soreness: Number(r[2]), sleep: Number(r[3]), pain: r[4] === true || String(r[4]).toUpperCase() === 'TRUE', where: String(r[5] || '') }; });
+
+  return {
+    me: { email: u.email, name: u.name, role: u.role, group: u.group, parentOf: u.parentOf, consent: !!consents[u.email] },
+    groups: GROUPS, fieldEvents: FIELD_EVENTS, people: people, workouts: wouts, results: results, updates: updates,
+    warmups: warmups, warmupLog: wlog, times: times, attendance: att, readiness: ready, today: day_(new Date()), version: VERSION
+  };
+}
+
+/* ------------------------------------------------------------- updates */
+
+function postUpdate(token, title, body, emailAll) {
+  var me = coach_(token);
+  title = String(title || '').trim(); body = String(body || '').trim();
+  if (!title) throw err_('bad_update', 'Give the update a title.');
+  var id = 'u' + Date.now().toString(36);
+  var sent = 0;
+  if (emailAll) {
+    var to = users_().filter(function (x) { return x.active && x.email !== me.email; }).map(function (x) { return x.email; });
+    var left = MailApp.getRemainingDailyQuota();
+    if (to.length > left) throw err_('quota', 'Google only lets this account send ' + left + ' more emails today and the team has ' + to.length + ' people. Post it without email, or try tomorrow.');
+    to.forEach(function (e) {
+      MailApp.sendEmail({ to: e, name: APP_NAME, subject: 'Team update: ' + title,
+        htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px"><p><b>' + esc_(title) + '</b></p><p>' + esc_(body).replace(/\n/g, '<br>') + '</p>' +
+          '<p>From ' + esc_(me.name) + '. <a href="' + APP_URL + '">Open the app</a></p></div>' });
+      sent++;
+    });
+  }
+  sheet_('Updates').appendRow([id, new Date(), title, body, me.name, sent, true]);
+  sheet_('Seen').appendRow([id, me.email, new Date()]);
+  log_(me.email, 'post_update', title + (sent ? ' emailed ' + sent : ''));
+  return { id: id, emailed: sent };
+}
+
+function removeUpdate(token, id) {
+  var me = coach_(token), sh = sheet_('Updates'), r = findRow_(sh, 1, id);
+  if (r) sh.getRange(r, 7).setValue(false);
+  log_(me.email, 'remove_update', id);
+  return true;
+}
+
+function markSeen(token, ids) {
+  var u = auth_(token), sh = sheet_('Seen'), have = {};
+  rows_('Seen').forEach(function (r) { if (String(r[1]).toLowerCase() === u.email) have[String(r[0])] = 1; });
+  var now = new Date(), add = (ids || []).filter(function (id) { return id && !have[id]; }).map(function (id) { return [String(id), u.email, now]; });
+  if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, 3).setValues(add);
+  return add.length;
+}
+
+/* ------------------------------------------------------------ workouts */
+
+function saveWorkout(token, w) {
+  var me = coach_(token);
+  w = w || {};
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(w.date))) throw err_('bad_date', 'Pick a date.');
+  if (!w.group) throw err_('bad_group', 'Pick a group.');
+  var items = (w.items || []).filter(function (it) { return it && String(it.name || '').trim(); }).map(function (it) {
+    return { name: String(it.name).trim(), reps: Math.max(1, Math.min(20, Number(it.reps) || 1)), target: String(it.target || '').trim(), rest: String(it.rest || '').trim() };
+  });
+  if (!items.length) throw err_('bad_items', 'Add at least one part to the workout.');
+  var sh = sheet_('Workouts'), id = w.id || ('w' + Date.now().toString(36));
+  var row = [id, String(w.date), String(w.group), String(w.title || 'Workout'), JSON.stringify(items), String(w.notes || ''), me.name, new Date()];
+  var r = w.id ? findRow_(sh, 1, w.id) : 0;
+  if (r) sh.getRange(r, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
+  log_(me.email, 'save_workout', id + ' ' + w.date + ' ' + w.group);
+  return id;
+}
+
+function deleteWorkout(token, id) {
+  var me = coach_(token), sh = sheet_('Workouts'), r = findRow_(sh, 1, id);
+  if (r) sh.deleteRow(r);
+  log_(me.email, 'delete_workout', id);
+  return true;
+}
+
+function logResult(token, x) {
+  var u = auth_(token);
+  x = x || {};
+  var athlete = String(x.athlete || u.email).toLowerCase();
+  if (u.role === 'parent') throw err_('denied', 'Parents can view but not log.');
+  if (u.role === 'athlete' && athlete !== u.email) throw err_('denied', 'You can only log your own results.');
+  var key = x.workoutId + '|' + athlete + '|' + Number(x.item);
+  var sh = sheet_('Results'), r = findRow_(sh, 1, key);
+  var row = [key, String(x.workoutId), athlete, Number(x.item), String(x.values || ''), !!x.done, String(x.note || ''), u.email, new Date()];
+  if (r) sh.getRange(r, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
+  return true;
+}
+
+/* ------------------------------------------------------------- warmups */
+
+function logWarmup(token, x) {
+  var u = auth_(token);
+  if (u.role === 'parent') throw err_('denied', 'Parents can view but not log.');
+  x = x || {};
+  var athlete = u.role === 'coach' && x.athlete ? String(x.athlete).toLowerCase() : u.email;
+  var d = /^\d{4}-\d{2}-\d{2}$/.test(String(x.date)) ? String(x.date) : day_(new Date());
+  sheet_('WarmupLog').appendRow([d, athlete, x.where === 'practice' ? 'practice' : 'home', Number(x.done) || 0, Number(x.total) || 0, Number(x.minutes) || 0, new Date()]);
+  return true;
+}
+
+function saveWarmups(token, list) {
+  var me = coach_(token);
+  var rows = (list || []).filter(function (w) { return String(w.name || '').trim(); }).map(function (w, i) {
+    return [i + 1, String(w.block || ''), String(w.name).trim(), String(w.dose || ''), String(w.cues || ''), String(w.video || ''), true];
+  });
+  var sh = sheet_('Warmups');
+  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 7).clearContent();
+  if (rows.length) sh.getRange(2, 1, rows.length, 7).setValues(rows);
+  log_(me.email, 'save_warmups', rows.length + ' moves');
+  return rows.length;
+}
+
+/* --------------------------------------------------------------- times */
+
+function logTime(token, x) {
+  var u = auth_(token);
+  x = x || {};
+  if (u.role === 'parent') throw err_('denied', 'Parents can view but not log.');
+  var athlete = u.role === 'coach' && x.athlete ? String(x.athlete).toLowerCase() : u.email;
+  if (!x.event || !String(x.mark || '').trim()) throw err_('bad_time', 'Pick the event and enter the time or mark.');
+  var id = 't' + Date.now().toString(36) + Math.floor(Math.random() * 1e3);
+  var d = /^\d{4}-\d{2}-\d{2}$/.test(String(x.date)) ? String(x.date) : day_(new Date());
+  sheet_('Times').appendRow([id, d, athlete, String(x.event), String(x.mark).trim(), x.timing === 'FAT' ? 'FAT' : (x.timing === 'measured' ? 'measured' : 'hand'), String(x.meet || ''), u.email, new Date()]);
+  return id;
+}
+
+function deleteTime(token, id) {
+  var u = auth_(token), sh = sheet_('Times'), r = findRow_(sh, 1, id);
+  if (!r) return true;
+  var row = sh.getRange(r, 1, 1, 8).getValues()[0];
+  if (u.role !== 'coach' && String(row[7]).toLowerCase() !== u.email) throw err_('denied', 'Only a coach or the person who logged it can remove it.');
+  sh.deleteRow(r);
+  return true;
+}
+
+/* ---------------------------------------------- attendance and readiness */
+
+function saveAttendance(token, date, present) {
+  var me = coach_(token);
+  date = /^\d{4}-\d{2}-\d{2}$/.test(String(date)) ? String(date) : day_(new Date());
+  var sh = sheet_('Attendance'), v = sh.getDataRange().getValues();
+  for (var i = v.length - 1; i >= 1; i--) if (day_(v[i][0]) === date) sh.deleteRow(i + 1);
+  var now = new Date(), rows = Object.keys(present || {}).map(function (e) { return [date, e.toLowerCase(), !!present[e], me.email, now]; });
+  if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, 5).setValues(rows);
+  return rows.length;
+}
+
+function saveReadiness(token, x) {
+  var u = auth_(token);
+  if (u.role !== 'athlete') throw err_('denied', 'Only athletes fill this in.');
+  x = x || {};
+  var d = day_(new Date()), sh = sheet_('Readiness'), v = sh.getDataRange().getValues();
+  for (var i = v.length - 1; i >= 1; i--) if (day_(v[i][0]) === d && String(v[i][1]).toLowerCase() === u.email) sh.deleteRow(i + 1);
+  sh.appendRow([d, u.email, Number(x.soreness) || 0, Number(x.sleep) || 0, !!x.pain, String(x.where || ''), new Date()]);
+  if (x.pain) {
+    var coaches = users_().filter(function (c) { return c.active && c.role === 'coach'; }).map(function (c) { return c.email; });
+    try {
+      MailApp.sendEmail({ to: coaches.join(','), name: APP_NAME, subject: 'Pain flag: ' + u.name,
+        htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px"><p><b>' + esc_(u.name) + '</b> reported pain today' + (x.where ? ': ' + esc_(x.where) : '') + '.</p>' +
+          '<p>Soreness ' + (Number(x.soreness) || 0) + ' of 5, sleep ' + (Number(x.sleep) || 0) + ' hours.</p><p><a href="' + APP_URL + '">Open the app</a></p></div>' });
+    } catch (e) { log_(u.email, 'pain_mail_failed', String(e)); }
+  }
+  return true;
+}
+
+/* ------------------------------------------------------------- helpers */
+
+var SS_ = null;
+function sheet_(name) {
+  if (!SS_) { var id = prop_('SHEET_ID'); SS_ = id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet(); }
+  var sh = SS_.getSheetByName(name);
+  if (!sh) throw err_('not_setup', 'The app isn\'t set up yet. Run setup() in the script editor.');
+  return sh;
+}
+function parseJ_(t) { if (!t) return null; try { return JSON.parse(t); } catch (e) { return null; } }
+function prop_(k) { return PropertiesService.getScriptProperties().getProperty(k); }
+function findRow_(sh, col, value) {
+  var n = sh.getLastRow(); if (n < 2) return 0;
+  var v = sh.getRange(2, col, n - 1, 1).getValues();
+  for (var i = 0; i < v.length; i++) if (String(v[i][0]).trim().toLowerCase() === String(value).toLowerCase()) return i + 2;
+  return 0;
+}
+function hash_(s) {
+  var salt = prop_('SALT');
+  if (!salt) { salt = Utilities.getUuid(); PropertiesService.getScriptProperties().setProperty('SALT', salt); }
+  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + s));
+}
+function esc_(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function err_(code, msg) { return new Error('F2C:' + code + ':' + msg); }
+function log_(email, action, detail) { try { sheet_('Log').appendRow([new Date(), email, action, String(detail || '').slice(0, 500)]); } catch (e) {} }

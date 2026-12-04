@@ -1,0 +1,16 @@
+{
+ "name": "Fit 2 Compete Track",
+ "short_name": "F2C Track",
+ "description": "Workouts, warmups, progress and team updates for the Fit 2 Compete track group.",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#141414",
+ "theme_color": "#141414",
+ "icons": [
+  {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+  {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+  {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+ ]
+}
