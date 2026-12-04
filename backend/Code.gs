@@ -36,6 +36,7 @@ var TABS = {
 
 /* Default doses: drills 20 m, swings 10 per side, until the coaches change them in the Warmups tab. */
 var WARMUP_SEED = [
+  ['Mechanics jog', '800 m jog', '800 m', 'Always first. An easy jog, not a race. Coaches watch form: tall posture, elbows bent about 90 degrees, hands relaxed swinging cheek to hip, knees driving forward, feet landing under the hips. Good form here carries into the short runs.'],
   ['Dynamic stretches', 'Knee hugs', '20 m', 'Pull one knee to your chest, rise up on the toes of the other foot, step, switch.'],
   ['Dynamic stretches', 'Sweeps', '20 m', 'Done the team way. Watch the team demo video.'],
   ['Dynamic stretches', 'Toy soldiers', '20 m', 'Straight leg kicks up toward the opposite hand. Tall chest, leg stays straight.'],
