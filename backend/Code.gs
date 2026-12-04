@@ -10,7 +10,7 @@
 
 var APP_NAME = 'Fit 2 Compete Track Training';
 var APP_URL = 'https://setgrowtrain-stack.github.io/f2c-track/';
-var SESSION_DAYS = 120;
+var SESSION_DAYS = 365;
 var CODE_MINUTES = 10;
 var CONSENT_VERSION = '1';
 var VERSION = '1.0.2';
