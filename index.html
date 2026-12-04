@@ -6,7 +6,8 @@
 <title>Fit 2 Compete Track Training</title>
 <meta name="theme-color" content="#08101d">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Lato:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Lato:wght@400;700;900&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="F2C Track">
@@ -66,6 +67,7 @@ details.blk{margin-bottom:8px}details.blk>summary{list-style:none;cursor:pointer
 .consent{font-size:15px;line-height:1.55}.consent li{margin-bottom:8px}
 a{color:var(--blue2)}
 .saveapp{display:inline-flex;align-items:center;gap:6px;font:700 13px var(--body);background:#fff;color:#141414;border:0;border-radius:99px;padding:4px 11px 4px 4px;cursor:pointer;margin-left:auto;white-space:nowrap}.saveapp img{border-radius:6px}.saveapp+.who{margin-left:8px}
+#who{position:relative}#who.sync::before{content:"";position:absolute;left:-12px;top:6px;width:7px;height:7px;border-radius:50%;background:var(--blue);animation:pl 1s infinite alternate}@keyframes pl{from{opacity:.25}to{opacity:1}}
 </style>
 </head>
 <body>
@@ -76,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.1.5';
+var BUILD='1.2.0';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = 'today', SAVING = 0;
@@ -106,9 +108,12 @@ function isCoach() { return D && D.me.role === 'coach'; }
 function api(fn) {
   var args = Array.prototype.slice.call(arguments, 1);
   if (!API_URL) return Promise.reject(new Error('The app isn\'t connected to its backend yet.'));
-  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
+  var body = { fn: fn, args: args };
+  if (TOKEN && args[0] === TOKEN && !/^(load|markSeen|logResult|saveHeat|signOut)$/.test(fn)) body.reload = 1;
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
     .then(function (r) { return r.json(); })
     .then(function (j) {
+      if (j.ok && j.data) { setD(j.data); FRESH = Date.now(); }
       if (j.ok) return j.result;
       var p = String(j.error || '').split(':'); var code = p[1], msg = p.slice(2).join(':') || 'Something went wrong.';
       if (code === 'signed_out') { signOutLocal(); }
@@ -132,7 +137,13 @@ function openSheet(title, html, mount) {
 function closeSheet() { var s = $('#sheet'); if (s) s.remove(); }
 
 /* ------------------------------------------------------------ sign in */
-function signOutLocal() { TOKEN = ''; localStorage.removeItem('f2ct-token'); D = null; }
+function signOutLocal() { TOKEN = ''; localStorage.removeItem('f2ct-token'); localStorage.removeItem('f2ct-d'); D = null; }
+/* Speed: the last screen data is kept on the phone, so the app opens instantly and updates itself a moment later. */
+var FRESH = 0;
+function setD(d) { D = d; try { localStorage.setItem('f2ct-d', JSON.stringify({ t: TOKEN.slice(0, 12), d: d })); } catch (e) {} }
+function cachedD() { try { var c = JSON.parse(localStorage.getItem('f2ct-d') || 'null'); return c && c.t === TOKEN.slice(0, 12) ? c.d : null; } catch (e) { return null; } }
+function busy() { return !!document.querySelector('#sheet,.wm,input:focus,textarea:focus'); }
+function updDot(on) { var w = $('#who'); if (w) w.classList.toggle('sync', !!on); }
 function showLogin(msg) {
   $('#nav').style.display = 'none'; $('#who').textContent = '';
   $('#main').innerHTML = '<div class="card" style="margin-top:30px"><h2 style="margin-top:0">Sign in</h2>' +
@@ -205,11 +216,22 @@ function accessLink() {
 function start() {
   if (API_URL && accessLink()) return;
   if (!API_URL) { $('#main').innerHTML = '<div class="card"><h2 style="margin-top:0">Almost ready</h2><p class="muted">The app is built but not connected to its Google backend yet. Coach Nicholas is finishing setup.</p></div>'; return; }
-  if (!TOKEN) return showLogin();
+  if (!TOKEN) return linkFromMain().then(function (ok) { return ok ? start() : showLogin(); });
+  var c = cachedD();
+  if (c) { D = c; render(); updDot(true); return reload().then(function () { updDot(false); if (!busy()) render(); }).catch(function (e) { updDot(false); if (!TOKEN) showLogin(e.message); }); }
   return reload().then(render).catch(function (e) { if (!TOKEN) showLogin(e.message); else { $('#main').innerHTML = '<div class="card">' + esc(e.message) + '<div style="margin-top:10px"><button class="btn alt" onclick="start()">Try again</button></div></div>'; } });
 }
-function reload() { return authed('load').then(function (d) { D = d; return d; }); }
-function refresh() { return reload().then(render).catch(fail); }
+function reload() { return authed('load').then(function (d) { setD(d); return d; }); }
+function refresh() {
+  if (Date.now() - FRESH < 8000) { render(); return Promise.resolve(); }   // the save already brought fresh data back
+  updDot(true); return reload().then(function () { updDot(false); if (!busy()) render(); }).catch(function (e) { updDot(false); fail(e); });
+}
+/* Signed in to the standard Fit 2 Compete app on this phone? Sign in here too, no code needed. */
+function linkFromMain() {
+  var mt = localStorage.getItem('f2c-token'); if (!mt || !API_URL) return Promise.resolve(false);
+  $('#main').innerHTML = '<div class="card muted" style="margin-top:30px">Signing you in from Fit 2 Compete…</div>';
+  return api('bridge', mt).then(function (r) { if (r && r.linked && r.token) { TOKEN = r.token; localStorage.setItem('f2ct-token', TOKEN); return true; } return false; }).catch(function () { return false; });
+}
 function doSignOut() { var t = TOKEN; signOutLocal(); if (t) api('signOut', t).catch(function () {}); showLogin(); }
 
 function tabsFor() {
@@ -1010,7 +1032,7 @@ function updateForm() {
 
 /* --------------------------------------------------------------- boot */
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
-document.addEventListener('visibilitychange', function () { if (!document.hidden && D && !$('#sheet') && !$('.wm')) refresh(); });
+document.addEventListener('visibilitychange', function () { if (!document.hidden && D && !busy()) { FRESH = 0; refresh(); } });
 start();
 </script>
 </body>

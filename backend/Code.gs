@@ -13,7 +13,7 @@ var APP_URL = 'https://setgrowtrain-stack.github.io/f2c-track/';
 var SESSION_DAYS = 365;
 var CODE_MINUTES = 10;
 var CONSENT_VERSION = '1';
-var VERSION = '1.0.7';
+var VERSION = '1.1.0';
 var REPLY_TO = 'nruffin@theruffingroup.com';
 
 var GROUPS = ['Sprints', 'Hurdles', 'Distance', 'Jumps', 'Throws', 'Multi'];
@@ -89,8 +89,10 @@ var API = {
   logWarmup: logWarmup, saveWarmups: saveWarmups,
   logTime: logTime, deleteTime: deleteTime,
   saveAttendance: saveAttendance, saveReadiness: saveReadiness, requestSession: requestSession, cancelRequest: cancelRequest, saveHeat: saveHeat,
-  version: function () { return VERSION; }
+  bridge: bridge, version: function () { return VERSION; }
 };
+var READS_ = /^(requestCode|verifyCode|load|version|bridge)$/;
+var NOCACHE_ = false;
 
 function doPost(e) {
   var out;
@@ -98,10 +100,12 @@ function doPost(e) {
     var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     var fn = API.hasOwnProperty(body.fn) ? API[body.fn] : null;
     if (!fn) throw err_('bad_request', 'Unknown request.');
-    var lock = null;
-    if (!/^(requestCode|load|version|accessDecision)$/.test(body.fn)) { lock = LockService.getScriptLock(); lock.waitLock(20000); }
-    try { out = { ok: true, result: fn.apply(null, Array.isArray(body.args) ? body.args : []) }; }
-    finally { if (lock) lock.releaseLock(); }
+    var lock = null, args = Array.isArray(body.args) ? body.args : [], write = !READS_.test(body.fn);
+    if (write) { NOCACHE_ = true; if (body.fn !== 'accessDecision') { lock = LockService.getScriptLock(); lock.waitLock(20000); } }
+    try { out = { ok: true, result: fn.apply(null, args) }; }
+    finally { if (write) bumpGen_(); if (lock) lock.releaseLock(); }
+    // saves send the fresh screen data back in the same trip, so the phone doesn't make a second call
+    if (write && body.reload && args[0]) { try { NOCACHE_ = false; out.data = load(args[0]); } catch (x2) {} }
   } catch (x) {
     var m = String(x && x.message || x);
     out = { ok: false, error: /^F2C:/.test(m) ? m : 'F2C:server_error:' + m };
@@ -220,7 +224,7 @@ function coach_(token) { var u = auth_(token); if (u.role !== 'coach') throw err
 /* ------------------------------------------------------------------ people */
 
 function users_() {
-  var v = sheet_('Users').getDataRange().getValues(), out = [];
+  var v = vals_('Users'), out = [];
   for (var i = 1; i < v.length; i++) {
     var email = String(v[i][0]).trim().toLowerCase(); if (!email) continue;
     var role = String(v[i][2] || 'athlete').toLowerCase();
@@ -370,7 +374,7 @@ function changeEmail_(from, to, userRow) {
 /* -------------------------------------------------------------- consent */
 
 function consentsByEmail_() {
-  var v = sheet_('Consents').getDataRange().getValues(), out = {};
+  var v = vals_('Consents'), out = {};
   for (var i = 1; i < v.length; i++) if (String(v[i][5]) === CONSENT_VERSION) out[String(v[i][0]).toLowerCase()] = { name: String(v[i][1]), when: v[i][4] };
   return out;
 }
@@ -386,7 +390,71 @@ function acceptConsent(token, typedName) {
 
 /* ------------------------------------------------------------- one load */
 
-function rows_(name) { var v = sheet_(name).getDataRange().getValues(); v.shift(); return v; }
+function rows_(name) { var v = vals_(name).slice(); v.shift(); return v; }
+
+/* ---------------------------------------------------------------- speed
+   Every tab read goes through a short-lived cache. Any save bumps the generation number, so the next read is fresh.
+   Edits made straight in the Sheet (by Claude or by hand) show up within 2 minutes. Saves always read the Sheet itself. */
+var GEN_ = null, MEMO_ = {};
+function gen_() { if (GEN_ === null) GEN_ = CacheService.getScriptCache().get('gen') || '0'; return GEN_; }
+function bumpGen_() { GEN_ = String(Date.now()); MEMO_ = {}; try { CacheService.getScriptCache().put('gen', GEN_, 21600); } catch (e) {} }
+function vals_(name) {
+  if (NOCACHE_) return sheet_(name).getDataRange().getValues();
+  if (MEMO_[name]) return MEMO_[name];
+  var c = CacheService.getScriptCache(), k = 't:' + gen_() + ':' + name, s = c.get(k), v;
+  if (s) { try { v = JSON.parse(s, function (kk, x) { return x && typeof x === 'object' && x.$d !== undefined ? new Date(x.$d) : x; }); } catch (e) { v = null; } }
+  if (!v) {
+    v = sheet_(name).getDataRange().getValues();
+    try { var str = JSON.stringify(v, function (kk, x) { var o = this[kk]; return o instanceof Date ? { $d: o.getTime() } : x; }); if (str.length < 98000) c.put(k, str, 120); } catch (e) {}
+  }
+  return (MEMO_[name] = v);
+}
+/** Runs every 10 minutes (installWarm) so the first open of the day isn't a cold start. */
+function warm() { ['Users', 'Consents', 'Workouts', 'Updates', 'Seen', 'Warmups', 'Times', 'Attendance', 'Readiness', 'Requests', 'WarmupLog', 'Results'].forEach(function (n) { try { vals_(n); } catch (e) {} }); }
+function installWarm() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'warm') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('warm').timeBased().everyMinutes(10).create();
+  UrlFetchApp.fetch(MAIN_API, { method: 'post', contentType: 'text/plain', payload: JSON.stringify({ fn: 'version', args: [] }), muteHttpExceptions: true });
+  return 'ok';
+}
+
+/* --------------------------------------------------------- main app link
+   Someone signed in to the standard Fit 2 Compete app (same phone, same web address) gets signed in here without a code,
+   as long as their email (or a linked email) is on this team. The main app also uses this to show their track row. */
+var MAIN_API = 'https://script.google.com/macros/s/AKfycbzE_G6pPiveBSk9HWIGFDXRP6Zp5IbcFPvHvIBAzidx6kjnKICLmrbkX1ZwfQrSlOPN/exec';
+var LINKED_EMAILS = { 'setgrowtrain@gmail.com': 'nruffin@theruffingroup.com' };   // main app email -> track email
+function bridge(mainToken, trackToken) {
+  mainToken = String(mainToken || ''); if (mainToken.length < 20) throw err_('signed_out', 'Not signed in to Fit 2 Compete.');
+  var c = CacheService.getScriptCache(), hk = 'br:' + hash_(mainToken), email = c.get(hk);
+  if (!email) {
+    var r = UrlFetchApp.fetch(MAIN_API, { method: 'post', contentType: 'text/plain;charset=utf-8', payload: JSON.stringify({ fn: 'whoami', args: [mainToken] }), muteHttpExceptions: true });
+    var j = parseJ_(r.getContentText()) || {};
+    if (!j.ok || !j.result || !j.result.email) throw err_('signed_out', 'Not signed in to Fit 2 Compete.');
+    email = String(j.result.email).toLowerCase(); c.put(hk, email, 1800);
+  }
+  email = LINKED_EMAILS[email] || email;
+  var u = getUser_(email);
+  if (!u) return { linked: false };
+  var token = null;
+  if (trackToken) { try { if (auth_(trackToken).email === email) token = trackToken; } catch (e) {} }
+  if (!token) {
+    token = Utilities.getUuid() + Utilities.getUuid().replace(/-/g, '');
+    var now = new Date(); sheet_('Sessions').appendRow([hash_(token), email, now, new Date(now.getTime() + SESSION_DAYS * 864e5)]);
+    log_(email, 'signed_in', 'from Fit 2 Compete');
+  }
+  // a small summary for the main app's Track Training row
+  var t = day_(new Date()), grp = String(u.group || '').split(/\s*,\s*/), athlete = u.role === 'athlete' || u.trains;
+  var wk = rows_('Workouts').filter(function (r) { return day_(r[1]) === t && (u.role === 'coach' || r[2] === 'All' || grp.indexOf(String(r[2])) >= 0); }).map(function (r) { return String(r[3]); });
+  var best = {};
+  if (athlete) rows_('Times').forEach(function (r) {
+    if (String(r[2]).toLowerCase() !== email) return; var ev = String(r[3]), m = String(r[4]), sec = secs_(m); if (!sec || String(r[5]) === 'measured') return;
+    if (!best[ev] || sec < best[ev].s) best[ev] = { s: sec, mark: m, date: day_(r[1]), timing: String(r[5] || '') };
+  });
+  var since = day_(new Date(Date.now() - 30 * 864e5)), here = 0;
+  if (athlete) rows_('Attendance').forEach(function (r) { if (String(r[1]).toLowerCase() === email && day_(r[0]) >= since && (r[2] === true || String(r[2]).toUpperCase() === 'TRUE')) here++; });
+  return { linked: true, token: token, email: email, name: u.name, role: u.role, athlete: athlete, today: wk, best: best, here30: here };
+}
+function secs_(m) { var x = String(m).trim().match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/); return x ? (Number(x[1] || 0) * 60 + Number(x[2])) : 0; }
 function day_(d) { return d instanceof Date ? Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(d || ''); }
 function iso_(d) { return d instanceof Date ? d.toISOString() : String(d || ''); }
 
@@ -635,10 +703,12 @@ function deleteTime(token, id) {
 function saveAttendance(token, date, present) {
   var me = coach_(token);
   date = /^\d{4}-\d{2}-\d{2}$/.test(String(date)) ? String(date) : day_(new Date());
-  var sh = sheet_('Attendance'), v = sh.getDataRange().getValues();
-  for (var i = v.length - 1; i >= 1; i--) if (day_(v[i][0]) === date) sh.deleteRow(i + 1);
+  var sh = sheet_('Attendance'), v = sh.getDataRange().getValues(), head = v.shift();
+  var keep = v.filter(function (r) { return day_(r[0]) !== date; }).map(function (r) { return r.slice(0, 5); });
   var now = new Date(), rows = Object.keys(present || {}).map(function (e) { return [date, e.toLowerCase(), !!present[e], me.email, now]; });
-  if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, 5).setValues(rows);
+  var all = keep.concat(rows), had = v.length;
+  if (all.length) sh.getRange(2, 1, all.length, 5).setValues(all);
+  if (had > all.length) sh.getRange(2 + all.length, 1, had - all.length, Math.max(5, head.length)).clearContent();
   return rows.length;
 }
 
