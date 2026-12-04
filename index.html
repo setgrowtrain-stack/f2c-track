@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Fit 2 Compete Track</title>
+<title>Fit 2 Compete Track Training</title>
 <meta name="theme-color" content="#08101d">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Lato:wght@400;700;900&display=swap" rel="stylesheet">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="F2C Track">
+<script>window.__bip=null;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__bip=e;});</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -68,14 +69,14 @@ a{color:var(--blue2)}
 </style>
 </head>
 <body>
-<header><div class="logo">FIT <b>2</b> COMPETE<small>TRACK TEAM</small></div><div class="who" id="who"></div></header>
+<header><div class="logo">FIT <b>2</b> COMPETE<small>TRACK TRAINING</small></div><div class="who" id="who"></div></header>
 <main id="main"><div class="empty">Loading…</div></main>
 <nav id="nav" style="display:none"></nav>
 
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD = '1.0.5';
+var BUILD = '1.0.6';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = 'today', SAVING = 0;
@@ -162,7 +163,7 @@ function showConsent() {
   var m = D.me, kids = m.role === 'parent' ? m.parentOf.map(function (e) { return person(e).name; }).join(', ') : '';
   $('#nav').style.display = 'none';
   $('#main').innerHTML = '<div class="card consent"><h2 style="margin-top:0">Before you start</h2>' +
-    '<p>Fit 2 Compete Track is a private training group run by Coach Nicholas and Coach Deidra Ruffin and sponsored by The Ruffin Group. It is not a school team.</p>' +
+    '<p>Fit 2 Compete Track Training is a private training group run by Coach Nicholas and Coach Deidra Ruffin and sponsored by The Ruffin Group. It is not a school team.</p>' +
     (m.role === 'parent' ? '<p>You are agreeing as the parent or guardian of <b>' + esc(kids || 'your athlete') + '</b>.</p>' : '<p>If you are under 18, a parent or guardian must also sign in and agree.</p>') +
     '<ul><li><b>Training risk.</b> Running, jumping and drills carry a risk of injury. Athletes tell a coach right away about pain, and stop if something hurts.</li>' +
     '<li><b>Photos and video.</b> Coaches may film athletes to coach their form. Clips stay inside this app for coaches, the athlete and their parents. They are never posted publicly without a separate OK.</li>' +
@@ -725,8 +726,7 @@ function updateForm() {
 /* ----------------------------------------------- Save to App (install) */
 (function () {
   var standalone = function () { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; };
-  var deferred = null;
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; });
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__bip = e; });
   window.addEventListener('appinstalled', function () { var b = document.getElementById('saveApp'); if (b) b.hidden = true; });
   function steps() {
     var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -743,9 +743,16 @@ function updateForm() {
     if (standalone() || document.getElementById('saveApp')) return;
     var b = document.createElement('button'); b.type = 'button'; b.id = 'saveApp'; b.className = 'saveapp';
     b.innerHTML = '<img src="icons/icon-192.png" alt="" width="22" height="22"><span>Save to App</span>';
+    function go(ev) { window.__bip = null; ev.prompt(); ev.userChoice.then(function (r) { if (r && r.outcome === 'accepted') b.hidden = true; }).catch(function () {}); }
     b.onclick = function () {
-      if (deferred) { deferred.prompt(); deferred.userChoice.then(function (r) { if (r && r.outcome === 'accepted') b.hidden = true; }).catch(function () {}); deferred = null; return; }
-      help();
+      if (window.__bip) return go(window.__bip);
+      var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (ios) return help();   // iPhone never allows a one-tap install; Safari's Share > Add to Home Screen is the only way
+      var tries = 0, lbl = b.querySelector('span'); lbl.textContent = 'One moment…';
+      var t = setInterval(function () {   // Chrome can take a few seconds after the page opens before it offers the install
+        if (window.__bip) { clearInterval(t); lbl.textContent = 'Save to App'; go(window.__bip); }
+        else if (++tries > 16) { clearInterval(t); lbl.textContent = 'Save to App'; help(); }
+      }, 250);
     };
     document.querySelector('header').insertBefore(b, document.getElementById('who'));
   }

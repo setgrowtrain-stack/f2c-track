@@ -8,12 +8,12 @@
  * Roles: coach, athlete, parent (parent sees only their own kids, view only).
  */
 
-var APP_NAME = 'Fit 2 Compete Track';
+var APP_NAME = 'Fit 2 Compete Track Training';
 var APP_URL = 'https://setgrowtrain-stack.github.io/f2c-track/';
 var SESSION_DAYS = 120;
 var CODE_MINUTES = 10;
 var CONSENT_VERSION = '1';
-var VERSION = '1.0.1';
+var VERSION = '1.0.2';
 var REPLY_TO = 'nruffin@theruffingroup.com';
 
 var GROUPS = ['Sprints', 'Hurdles', 'Distance', 'Jumps', 'Throws', 'Multi'];
@@ -73,7 +73,7 @@ var FIELD_EVENTS = ['Long jump', 'Triple jump', 'High jump', 'Pole vault', 'Shot
 /* ---------------------------------------------------------------- web app */
 
 function doGet() {
-  return HtmlService.createHtmlOutput('<p style="font-family:Arial,sans-serif"><a href="' + APP_URL + '" target="_top">Open Fit 2 Compete Track</a></p>' +
+  return HtmlService.createHtmlOutput('<p style="font-family:Arial,sans-serif"><a href="' + APP_URL + '" target="_top">Open Fit 2 Compete Track Training</a></p>' +
     '<script>window.top.location.href=' + JSON.stringify(APP_URL) + ';</script>').setTitle(APP_NAME);
 }
 
@@ -156,12 +156,12 @@ function requestCode(email) {
     to: email, name: APP_NAME, replyTo: REPLY_TO,
     subject: 'Your ' + APP_NAME + ' sign-in code is ' + code,
     body: 'Hi ' + who + ',\n\nYour ' + APP_NAME + ' sign-in code is ' + code + '. It works for ' + CODE_MINUTES + ' minutes.\n\n' +
-      'You asked for this code on the Fit 2 Compete Track app (' + APP_URL + '), the training app for the Fit 2 Compete track group run by Coach Nicholas and Coach Deidra Ruffin.\n\n' +
-      'If you didn\'t ask for it, you can ignore this email.\n\nFit 2 Compete Track, sponsored by The Ruffin Group',
+      'You asked for this code on the Fit 2 Compete Track Training app (' + APP_URL + '), the training app for the Fit 2 Compete track group run by Coach Nicholas and Coach Deidra Ruffin.\n\n' +
+      'If you didn\'t ask for it, you can ignore this email.\n\nFit 2 Compete Track Training, sponsored by The Ruffin Group',
     htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px;color:#111"><p>Hi ' + esc_(who) + ',</p><p>Your ' + APP_NAME + ' sign-in code is:</p>' +
       '<p style="font-size:28px;font-weight:bold;letter-spacing:4px">' + code + '</p>' +
-      '<p>It works for ' + CODE_MINUTES + ' minutes. You asked for this code on the <a href="' + APP_URL + '">Fit 2 Compete Track app</a>, the training app for the Fit 2 Compete track group run by Coach Nicholas and Coach Deidra Ruffin.</p>' +
-      '<p>If you didn\'t ask for it, you can ignore this email.</p><p style="color:#666">Fit 2 Compete Track, sponsored by The Ruffin Group</p></div>'
+      '<p>It works for ' + CODE_MINUTES + ' minutes. You asked for this code on the <a href="' + APP_URL + '">Fit 2 Compete Track Training app</a>, the training app for the Fit 2 Compete track group run by Coach Nicholas and Coach Deidra Ruffin.</p>' +
+      '<p>If you didn\'t ask for it, you can ignore this email.</p><p style="color:#666">Fit 2 Compete Track Training, sponsored by The Ruffin Group</p></div>'
   });
   log_(email, 'code_sent', '');
   return { sent: true };
@@ -258,9 +258,9 @@ function addPerson(token, p) {
   } else sh.appendRow(row);
   if (p.invite) {
     try {
-      MailApp.sendEmail({ to: email, name: APP_NAME, subject: 'You\'re on the Fit 2 Compete Track team app',
+      MailApp.sendEmail({ to: email, name: APP_NAME, subject: 'You\'re on the Fit 2 Compete Track Training app',
         htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px"><p>Hi ' + esc_(String(p.name || '').split(' ')[0] || 'there') + ',</p>' +
-          '<p>' + esc_(me.name) + ' added you to the Fit 2 Compete Track app. You\'ll see workouts, warmups, your progress and team updates there.</p>' +
+          '<p>' + esc_(me.name) + ' added you to the Fit 2 Compete Track Training app. You\'ll see workouts, warmups, your progress and team updates there.</p>' +
           '<p><a href="' + APP_URL + '">Open the app</a> and sign in with this email address. We\'ll email you a code.</p>' +
           '<p>On your phone, tap <b>Save to App</b> at the top so it opens like an app.</p>' +
           '<p>Sign-in codes come from nruffin@theruffingroup.com. If one lands in spam, mark it <b>Not spam</b> so the next ones arrive in your inbox.</p></div>' });
