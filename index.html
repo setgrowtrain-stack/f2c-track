@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.2.2';
+var BUILD='1.2.3';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = 'today', SAVING = 0;
@@ -445,7 +445,7 @@ function openWorkout(id, email) {
     var r = rs[i] || {}, vals = String(r.values || '').split(',');
     h += '<div class="card" data-item="' + i + '"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(it.name) + '</b><span class="muted small">' + esc(it.reps + (it.reps > 1 ? ' reps' : ' rep')) + '</span></div>' +
       (it.target || it.rest ? '<div class="muted small">' + (it.target ? 'Target ' + esc(it.target) : '') + (it.target && it.rest ? ' · ' : '') + (it.rest ? 'Rest ' + esc(it.rest) : '') + '</div>' : '') +
-      '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input ' + (canLog ? '' : 'disabled ') + 'placeholder="#' + (k + 1) + '" value="' + esc(vals[k] || '') + '" data-k="' + k + '" inputmode="decimal">'; }).join('') + '</div>' +
+      '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input ' + (canLog ? '' : 'disabled ') + 'placeholder="#' + (k + 1) + '" value="' + esc(pad2(vals[k])) + '" data-k="' + k + '" inputmode="decimal">'; }).join('') + '</div>' +
       '<label class="chk"><input type="checkbox" ' + (canLog ? '' : 'disabled ') + (r.done ? 'checked' : '') + ' data-done> Done</label>' +
       '<input ' + (canLog ? '' : 'disabled ') + 'placeholder="Note (how it felt, anything off)" value="' + esc(r.note || '') + '" data-note></div>';
   });
@@ -457,7 +457,7 @@ function openWorkout(id, email) {
       function save() {
         clearTimeout(timer);
         timer = setTimeout(function () {
-          var vals = $$('[data-k]', card).map(function (x) { return x.value.trim(); });
+          var vals = $$('[data-k]', card).map(function (x) { return pad2(x.value); });
           var done = $('[data-done]', card).checked;
           if (!done && vals.filter(String).length === w.items[i].reps) { done = true; $('[data-done]', card).checked = true; }
           var rec = { workoutId: w.id, athlete: who.email, item: i, values: vals.join(','), done: done, note: $('[data-note]', card).value };
@@ -481,7 +481,7 @@ function coachWorkout(w) {
     '<h3>Results</h3>' + (who.length ? who.map(function (a) {
       var rs = resultsFor(w.id, a.email), done = rs.filter(function (r) { return r.done; }).length;
       return '<div class="card" style="padding:10px 12px"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1">' + esc(a.name) + '</b><span class="dot ' + (done >= w.items.length ? 'g' : done ? 'y' : '') + '" style="' + (done ? '' : 'background:var(--line)') + '"></span><button class="btn alt sm" data-for="' + esc(a.email) + '">Log</button></div>' +
-        (rs.length ? w.items.map(function (it, i) { var r = rs.filter(function (x) { return x.item === i; })[0]; return r ? '<div class="small"><span class="muted">' + esc(it.name) + ':</span> ' + esc(String(r.values).replace(/,+$/, '').replace(/,/g, ', ')) + (r.note ? ' <i class="muted">"' + esc(r.note) + '"</i>' : '') + '</div>' : ''; }).join('') : '<div class="muted small">Nothing logged</div>') + '</div>';
+        (rs.length ? w.items.map(function (it, i) { var r = rs.filter(function (x) { return x.item === i; })[0]; return r ? '<div class="small"><span class="muted">' + esc(it.name) + ':</span> ' + esc(String(r.values).split(',').map(pad2).join(',').replace(/,+$/, '').replace(/,/g, ', ')) + (r.note ? ' <i class="muted">"' + esc(r.note) + '"</i>' : '') + '</div>' : ''; }).join('') : '<div class="muted small">Nothing logged</div>') + '</div>';
     }).join('') : '<div class="muted">No athletes in this group yet.</div>');
   openSheet(w.title, h, function (bd) {
     $('#ed', bd).onclick = function () { workoutEditor(w); };
@@ -543,7 +543,7 @@ function workoutMode(w) {
       chosen().map(function (a) {
         var vals = String((rs[a.email] || {}).values || '').split(',');
         return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px"><b style="flex:1">' + esc(a.name) + '</b><span class="muted small" data-st></span></div>' +
-          '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input placeholder="#' + (k + 1) + '" value="' + esc(vals[k] || '') + '" data-k="' + k + '" inputmode="decimal">'; }).join('') + '</div></div>';
+          '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input placeholder="#' + (k + 1) + '" value="' + esc(pad2(vals[k])) + '" data-k="' + k + '" inputmode="decimal">'; }).join('') + '</div></div>';
       }).join('') +
       '<div class="row2" style="margin-top:12px"><button class="btn alt" id="bk">Back</button><button class="btn" id="nx">' + (i === w.items.length - 1 ? 'Finish' : 'Next drill') + '</button></div>' +
       '<div style="text-align:center;margin-top:10px"><a href="#" id="who2" class="small">Change who\'s working out</a> · <a href="#" id="qt" class="small">Stop workout</a></div>';
@@ -558,7 +558,7 @@ function workoutMode(w) {
       $$('[data-k]', card).forEach(function (x) { x.addEventListener('input', function () {
         clearTimeout(timer); $('[data-st]', card).textContent = '…';
         timer = setTimeout(function () {
-          var vals = $$('[data-k]', card).map(function (y) { return y.value.trim(); });
+          var vals = $$('[data-k]', card).map(function (y) { return pad2(y.value); });
           var old = rs[em] || {}, rec = { workoutId: w.id, athlete: em, item: i, values: vals.join(','), done: vals.filter(String).length === it.reps, note: old.note || '' }, ii = i;
           authed('logResult', rec).then(function () {
             D.results = D.results.filter(function (r) { return !(r.workoutId === w.id && r.athlete === em && r.item === ii); }).concat([rec]); rs[em] = rec;
@@ -576,6 +576,7 @@ function liRow(w, i) {
   var it = w.items[i], n = resultsForItem(w.id, i).filter(function (r) { return String(r.values).replace(/,/g, ''); }).length;
   return '<div class="pirow" data-li="' + esc(w.id) + '|' + i + '"><span class="ic">⏱</span><div class="tx"><div class="t">' + esc(it.name) + ' <span class="muted small">× ' + it.reps + '</span></div><div class="s">' + (n ? (n === 1 ? '1 athlete has times' : n + ' athletes have times') : 'Tap to put in times') + (it.rest ? ' · rest ' + esc(it.rest) : '') + '</div></div><span class="chev">›</span></div>';
 }
+function pad2(v) { v = String(v == null ? '' : v).trim(); return /^(\d+:)?\d+\.\d$/.test(v) ? v + '0' : v; }   // times always show 2 decimals (12.5 -> 12.50)
 function resultsForItem(wid, i) { return D.results.filter(function (r) { return r.workoutId === wid && r.item === i; }); }
 function bindLi(root) { $$('[data-li]', root).forEach(function (el) { el.onclick = function () { var p = el.dataset.li.split('|'); itemSheet(workoutById(p[0]), Number(p[1])); }; }); }
 function itemSheet(w, i, showAll) {
@@ -590,7 +591,7 @@ function itemSheet(w, i, showAll) {
     list.map(function (a) {
       var vals = String((rs[a.email] || {}).values || '').split(',');
       return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:15px">' + esc(a.name) + '</b><span class="muted small" data-st></span></div>' +
-        '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input placeholder="#' + (k + 1) + '" value="' + esc(vals[k] || '') + '" data-k="' + k + '" inputmode="decimal">'; }).join('') + '</div></div>';
+        '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input placeholder="#' + (k + 1) + '" value="' + esc(pad2(vals[k])) + '" data-k="' + k + '" inputmode="decimal">'; }).join('') + '</div></div>';
     }).join('') + (list.length ? '<p class="muted small">Type each rep\'s time (like 7.8). It saves as you go.</p>' : '<div class="card muted">Nobody to show.</div>');
   openSheet(it.name, h, function (bd) {
     var tg = $('#tg', bd); if (tg) tg.onclick = function (e) { e.preventDefault(); itemSheet(w, i, !showAll); };
@@ -599,7 +600,7 @@ function itemSheet(w, i, showAll) {
       $$('[data-k]', card).forEach(function (x) { x.addEventListener('input', function () {
         clearTimeout(timer); $('[data-st]', card).textContent = '…';
         timer = setTimeout(function () {
-          var vals = $$('[data-k]', card).map(function (y) { return y.value.trim(); });
+          var vals = $$('[data-k]', card).map(function (y) { return pad2(y.value); });
           var old = rs[em] || {}, rec = { workoutId: w.id, athlete: em, item: i, values: vals.join(','), done: vals.filter(String).length === it.reps, note: old.note || '' };
           authed('logResult', rec).then(function () {
             D.results = D.results.filter(function (r) { return !(r.workoutId === w.id && r.athlete === em && r.item === i); }).concat([rec]); rs[em] = rec;
@@ -928,7 +929,7 @@ function progressHtml(email, canAdd) {
   var h = canAdd ? '<button class="btn wide" data-addtime="' + esc(email) + '">+ Add a time or mark</button>' : '';
   h += '<h3>Personal bests</h3>' + (keys.length ? '<div class="pilist">' + keys.map(function (k) {
     var t = p[k].t, ev = k.split('|')[0], n = D.times.filter(function (x) { return x.athlete === email && x.event === ev; }).length;
-    return '<div class="pirow" data-ev="' + esc(ev) + '" data-ath="' + esc(email) + '"><span class="ic">🏅</span><div class="tx"><div class="t">' + esc(ev) + ' <span class="big" style="font-size:18px;margin-left:6px">' + esc(t.mark) + '</span></div><div class="s">' + (isField(ev) ? '' : esc(t.timing === 'FAT' ? 'FAT' : 'Hand timed') + ' · ') + esc(niceDay(t.date)) + (t.meet ? ' · ' + esc(t.meet) : '') + ' · ' + n + ' logged</div></div><span class="chev">›</span></div>';
+    return '<div class="pirow" data-ev="' + esc(ev) + '" data-ath="' + esc(email) + '"><span class="ic">🏅</span><div class="tx"><div class="t">' + esc(ev) + ' <span class="big" style="font-size:18px;margin-left:6px">' + esc(isField(ev) ? t.mark : pad2(t.mark)) + '</span></div><div class="s">' + (isField(ev) ? '' : esc(t.timing === 'FAT' ? 'FAT' : 'Hand timed') + ' · ') + esc(niceDay(t.date)) + (t.meet ? ' · ' + esc(t.meet) : '') + ' · ' + n + ' logged</div></div><span class="chev">›</span></div>';
   }).join('') + '</div>' : '<div class="card muted">No times logged yet.</div>');
   var wl = D.warmupLog.filter(function (w) { return w.athlete === email; });
   var att = D.attendance.filter(function (a) { return a.athlete === email; }), here = att.filter(function (a) { return a.present; }).length;
