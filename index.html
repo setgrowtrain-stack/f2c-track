@@ -76,7 +76,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD = '1.0.7';
+var BUILD = '1.0.8';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = 'today', SAVING = 0;
@@ -761,6 +761,14 @@ function updateForm() {
   function help() {
     openSheet('Save F2C Track as an app', '<div style="display:flex;gap:12px;align-items:center;margin-bottom:10px"><img src="icons/icon-192.png" alt="" width="44" height="44" style="border-radius:10px"><div class="muted small">Puts the F2C Track icon on your home screen so it opens like an app.</div></div><ol style="margin:0;padding-left:20px;display:grid;gap:8px">' + steps().map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol><div style="margin-top:14px"><button class="btn wide" id="gotit">Got it</button></div>', function (bd) { $('#gotit', bd).onclick = closeSheet; });
   }
+  /* On Android the one-tap install only works in Chrome itself. Links opened from Gmail, texts or other apps
+     open in a mini browser (or Samsung Internet) that can't install, so send the page to Chrome. */
+  function openInChrome() {
+    var url = 'intent://' + location.host + location.pathname + '?install=1#Intent;scheme=https;package=com.android.chrome;end';
+    openSheet('Open in Chrome to save the app', '<p style="margin-top:0">This page opened inside another app, which can\'t save it to your home screen. Chrome can, in one tap.</p>' +
+      '<a class="btn wide" href="' + url + '">Open in Chrome</a>' +
+      '<p class="muted small" style="margin-bottom:0">Chrome opens this page. Tap <b>Save to App</b> at the top there, then <b>Install</b>. If the button does nothing, tap ⋮ at the top right of this screen and choose <b>Open in Chrome</b>.</p>');
+  }
   function add() {
     if (standalone() || document.getElementById('saveApp')) return;
     var b = document.createElement('button'); b.type = 'button'; b.id = 'saveApp'; b.className = 'saveapp';
@@ -773,10 +781,14 @@ function updateForm() {
       var tries = 0, lbl = b.querySelector('span'); lbl.textContent = 'One moment…';
       var t = setInterval(function () {   // Chrome can take a few seconds after the page opens before it offers the install
         if (window.__bip) { clearInterval(t); lbl.textContent = 'Save to App'; go(window.__bip); }
-        else if (++tries > 16) { clearInterval(t); lbl.textContent = 'Save to App'; help(); }
+        else if (++tries > 16) { clearInterval(t); lbl.textContent = 'Save to App'; if (/Android/i.test(navigator.userAgent)) openInChrome(); else help(); }
       }, 250);
     };
     document.querySelector('header').insertBefore(b, document.getElementById('who'));
+    if (/[?&]install=1/.test(location.search)) {
+      history.replaceState(null, '', location.pathname);
+      b.style.boxShadow = '0 0 0 3px #5ccfe9'; setTimeout(function () { toast('Tap Save to App at the top to install.', 4000); }, 600);
+    }
   }
   add();
 })();
