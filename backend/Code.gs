@@ -13,7 +13,7 @@ var APP_URL = 'https://setgrowtrain-stack.github.io/f2c-track/';
 var SESSION_DAYS = 365;
 var CODE_MINUTES = 10;
 var CONSENT_VERSION = '1';
-var VERSION = '1.0.3';
+var VERSION = '1.0.5';
 var REPLY_TO = 'nruffin@theruffingroup.com';
 
 var GROUPS = ['Sprints', 'Hurdles', 'Distance', 'Jumps', 'Throws', 'Multi'];
@@ -31,6 +31,8 @@ var TABS = {
   Times:      ['Id', 'Date', 'Athlete', 'Event', 'Mark', 'Timing', 'Meet', 'By', 'When'],
   Attendance: ['Date', 'Athlete', 'Present', 'By', 'When'],
   Readiness:  ['Date', 'Athlete', 'Soreness', 'Sleep', 'Pain', 'Where', 'When'],
+  Heats:      ['Id', 'Date', 'Event', 'Heat', 'Lane 1', 'Lane 2', 'Lane 3', 'Pulled up', 'Video', 'Status', 'Times', 'By', 'When'],
+  Requests:   ['Id', 'Created', 'By', 'Date', 'Group', 'Minutes', 'Goal', 'Status', 'Answered', 'Workout Id', 'Note'],
   Log:        ['When', 'Email', 'Action', 'Detail']
 };
 
@@ -86,7 +88,7 @@ var API = {
   saveWorkout: saveWorkout, deleteWorkout: deleteWorkout, logResult: logResult,
   logWarmup: logWarmup, saveWarmups: saveWarmups,
   logTime: logTime, deleteTime: deleteTime,
-  saveAttendance: saveAttendance, saveReadiness: saveReadiness,
+  saveAttendance: saveAttendance, saveReadiness: saveReadiness, requestSession: requestSession, cancelRequest: cancelRequest, saveHeat: saveHeat,
   version: function () { return VERSION; }
 };
 
@@ -411,11 +413,67 @@ function load(token) {
   var ready = rows_('Readiness').filter(function (r) { return day_(r[0]) >= day_(new Date(Date.now() - 30 * 864e5)) && inVis(r[1]); })
     .map(function (r) { return { date: day_(r[0]), athlete: String(r[1]), soreness: Number(r[2]), sleep: Number(r[3]), pain: r[4] === true || String(r[4]).toUpperCase() === 'TRUE', where: String(r[5] || '') }; });
 
+  var reqs = isCoach ? rows_('Requests').filter(function (r) { return r[0] && (String(r[7]) === 'open' || day_(r[8]) >= day_(new Date(Date.now() - 3 * 864e5))); })
+    .map(function (r) { return { id: String(r[0]), date: day_(r[3]), group: String(r[4]), minutes: Number(r[5]), goal: String(r[6]), status: String(r[7]), workoutId: String(r[9] || ''), note: String(r[10] || '') }; }) : [];
   return {
+    requests: reqs,
     me: { email: u.email, name: u.name, role: u.role, group: u.group, parentOf: u.parentOf, consent: !!consents[u.email] },
     groups: GROUPS, fieldEvents: FIELD_EVENTS, people: people, workouts: wouts, results: results, updates: updates,
     warmups: warmups, warmupLog: wlog, times: times, attendance: att, readiness: ready, today: day_(new Date()), version: VERSION
   };
+}
+
+
+
+/* ---------------------------------------------------------- trial heats */
+/* The time trial screen records a video with the running clock drawn on every frame. Each heat is saved here with its
+   lanes and video; Claude reads the finish times off the video and fills Times (Status "needs times" -> "timed"). */
+function saveHeat(token, h, videoB64, mime) {
+  var me = coach_(token);
+  h = h || {};
+  var id = 'h' + Date.now().toString(36), link = '';
+  if (videoB64) {
+    var root = folderByProp_('VIDEO_FOLDER_ID', 'Fit 2 Compete Track Videos', null);
+    var ext = /mp4/.test(mime) ? 'mp4' : 'webm';
+    var name = day_(new Date()) + ' ' + String(h.event || '') + ' heat ' + (h.heat || '') + ' ' + id + '.' + ext;
+    var f = root.createFile(Utilities.newBlob(Utilities.base64Decode(videoB64), mime || 'video/webm', name));
+    link = f.getId();
+  }
+  var lanes = (h.lanes || []).concat(['', '', '']).slice(0, 3);
+  sheet_('Heats').appendRow([id, day_(new Date()), String(h.event || ''), Number(h.heat) || '', lanes[0] || '', lanes[1] || '', lanes[2] || '',
+    (h.pulled || []).join(', '), link, videoB64 ? 'needs times' : 'no video', '', me.email, new Date()]);
+  log_(me.email, 'save_heat', id + ' ' + h.event + (link ? ' video ' + link : ''));
+  return { id: id, video: link };
+}
+function folderByProp_(prop, name, parent) {
+  var props = PropertiesService.getScriptProperties(), fid = props.getProperty(prop);
+  if (fid) { try { return DriveApp.getFolderById(fid); } catch (e) {} }
+  var f = parent ? parent.createFolder(name) : DriveApp.createFolder(name);
+  props.setProperty(prop, f.getId());
+  return f;
+}
+
+/* ------------------------------------------------- Claude-built sessions */
+/* A coach types the goal; the row waits in Requests with Status "open". Claude's scheduled task reads open rows,
+   writes the session into Workouts and sets Status "done" with the Workout Id. */
+
+function requestSession(token, x) {
+  var me = coach_(token);
+  x = x || {};
+  var goal = String(x.goal || '').trim();
+  if (goal.length < 5) throw err_('bad_goal', 'Type what you want the session to do.');
+  var d = /^\d{4}-\d{2}-\d{2}$/.test(String(x.date)) ? String(x.date) : day_(new Date());
+  var id = 'r' + Date.now().toString(36);
+  sheet_('Requests').appendRow([id, new Date(), me.email, d, String(x.group || 'All'), Number(x.minutes) || 90, goal, 'open', '', '', '']);
+  log_(me.email, 'request_session', id + ' ' + d);
+  return id;
+}
+
+function cancelRequest(token, id) {
+  var me = coach_(token), sh = sheet_('Requests'), r = findRow_(sh, 1, id);
+  if (r && String(sh.getRange(r, 8).getValue()) === 'open') sh.getRange(r, 8).setValue('cancelled');
+  log_(me.email, 'cancel_request', id);
+  return true;
 }
 
 /* ------------------------------------------------------------- updates */
