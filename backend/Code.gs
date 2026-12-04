@@ -38,7 +38,6 @@ var TABS = {
 
 /* Default doses: drills 20 m, swings 10 per side, until the coaches change them in the Warmups tab. */
 var WARMUP_SEED = [
-  ['Mechanics jog', '800 m jog', '800 m', 'Always first. An easy jog, not a race. Coaches watch form: tall posture, elbows bent about 90 degrees, hands relaxed swinging cheek to hip, knees driving forward, feet landing under the hips. Good form here carries into the short runs.'],
   ['Dynamic stretches', 'Knee hugs', '20 m', 'Pull one knee to your chest, rise up on the toes of the other foot, step, switch.'],
   ['Dynamic stretches', 'Sweeps', '20 m', 'Done the team way. Watch the team demo video.'],
   ['Dynamic stretches', 'Toy soldiers', '20 m', 'Straight leg kicks up toward the opposite hand. Tall chest, leg stays straight.'],
@@ -53,6 +52,7 @@ var WARMUP_SEED = [
   ['Dynamic stretches', 'Arm swings', '10 each way', 'Big circles forward and back, then across the body.'],
   ['Dynamic stretches', 'Leg swings', '10 per side', 'Hold a fence or partner. Swing front to back, then side to side. Stay tall.'],
   ['Dynamic stretches', 'Hip sit', '20 sec per side', 'Done the team way. Watch the team demo video.'],
+  ['Mechanics jog', '800 m jog', '800 m', 'Right after the dynamic stretches. An easy jog, not a race. Coaches watch form: tall posture, elbows bent about 90 degrees, hands relaxed swinging cheek to hip, knees driving forward, feet landing under the hips. Good form here carries into the drills and short runs.'],
   ['Foot and form drills', 'Toe walks', '20 m', 'Walk high on the balls of the feet. Heels never touch.'],
   ['Foot and form drills', 'Heel walks', '20 m', 'Walk on the heels, toes pulled up.'],
   ['Foot and form drills', 'Whole foot walk', '20 m', 'Roll heel to toe slowly through the whole foot.'],
@@ -62,12 +62,12 @@ var WARMUP_SEED = [
   ['Foot and form drills', 'C skips', '20 m', 'Done the team way. Watch the team demo video.'],
   ['Foot and form drills', 'High knees', '20 m', 'Quick feet, knees to hip height, tall posture, arms driving.'],
   ['Foot and form drills', 'Butt kicks', '20 m', 'Heels pull up under the glutes, quick ground contacts.'],
-  ['Advanced drills and plyos', 'A switches', '20 m', 'From the A position, switch legs fast in place or moving. Stay tall.'],
-  ['Advanced drills and plyos', 'Straight legs', '20 m', 'Legs stay straight, pull the ground back under you, quick contacts.'],
-  ['Advanced drills and plyos', 'Pogos (forward and back)', '20 contacts each way', 'Stiff ankles, bounce off the balls of the feet. Grass or turf at home.'],
-  ['Advanced drills and plyos', 'High skips', '20 m', 'Skip for height, drive the knee and the opposite arm up.'],
-  ['Advanced drills and plyos', 'Cycles', '20 m', 'Done the team way. Watch the team demo video.'],
-  ['Advanced drills and plyos', 'Bounds', '20 m', 'Long powerful strides, hang in the air, land under the hip. Grass or turf at home, fewer reps on non-practice days.']
+  ['Advanced drills', 'A switches', '20 m', 'From the A position, switch legs fast in place or moving. Stay tall.'],
+  ['Advanced drills', 'Straight legs', '20 m', 'Legs stay straight, pull the ground back under you, quick contacts.'],
+  ['Advanced drills', 'High skips', '20 m', 'Skip for height, drive the knee and the opposite arm up.'],
+  ['Advanced drills', 'Cycles', '20 m', 'Done the team way. Watch the team demo video.'],
+  ['Plyometrics', 'Pogos (forward and back)', '20 contacts each way', 'Stiff ankles, bounce off the balls of the feet. Grass or turf at home.'],
+  ['Plyometrics', 'Bounds', '20 m', 'Long powerful strides, hang in the air, land under the hip. Grass or turf at home, fewer reps on non-practice days.']
 ];
 
 /* Running events: lower mark is better. Field events: higher mark is better. */
