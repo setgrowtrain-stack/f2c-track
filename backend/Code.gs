@@ -13,7 +13,8 @@ var APP_URL = 'https://setgrowtrain-stack.github.io/f2c-track/';
 var SESSION_DAYS = 120;
 var CODE_MINUTES = 10;
 var CONSENT_VERSION = '1';
-var VERSION = '1.0.0';
+var VERSION = '1.0.1';
+var REPLY_TO = 'nruffin@theruffingroup.com';
 
 var GROUPS = ['Sprints', 'Hurdles', 'Distance', 'Jumps', 'Throws', 'Multi'];
 
@@ -150,12 +151,17 @@ function requestCode(email) {
   var code = String(Math.floor(100000 + Math.random() * 900000));
   cache.put('code:' + email, hash_(email + ':' + code), CODE_MINUTES * 60);
   cache.put('tries:' + email, '0', CODE_MINUTES * 60);
+  var who = String(user.name || '').split(' ')[0] || 'there';
   MailApp.sendEmail({
-    to: email, name: APP_NAME,
-    subject: APP_NAME + ' sign-in code: ' + code,
-    htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px"><p>Your ' + APP_NAME + ' sign-in code is:</p>' +
+    to: email, name: APP_NAME, replyTo: REPLY_TO,
+    subject: 'Your ' + APP_NAME + ' sign-in code is ' + code,
+    body: 'Hi ' + who + ',\n\nYour ' + APP_NAME + ' sign-in code is ' + code + '. It works for ' + CODE_MINUTES + ' minutes.\n\n' +
+      'You asked for this code on the Fit 2 Compete Track app (' + APP_URL + '), the training app for the Fit 2 Compete track group run by Coach Nicholas and Coach Deidra Ruffin.\n\n' +
+      'If you didn\'t ask for it, you can ignore this email.\n\nFit 2 Compete Track, sponsored by The Ruffin Group',
+    htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px;color:#111"><p>Hi ' + esc_(who) + ',</p><p>Your ' + APP_NAME + ' sign-in code is:</p>' +
       '<p style="font-size:28px;font-weight:bold;letter-spacing:4px">' + code + '</p>' +
-      '<p>It works for ' + CODE_MINUTES + ' minutes. If you didn\'t ask for it, ignore this email.</p></div>'
+      '<p>It works for ' + CODE_MINUTES + ' minutes. You asked for this code on the <a href="' + APP_URL + '">Fit 2 Compete Track app</a>, the training app for the Fit 2 Compete track group run by Coach Nicholas and Coach Deidra Ruffin.</p>' +
+      '<p>If you didn\'t ask for it, you can ignore this email.</p><p style="color:#666">Fit 2 Compete Track, sponsored by The Ruffin Group</p></div>'
   });
   log_(email, 'code_sent', '');
   return { sent: true };
@@ -256,7 +262,8 @@ function addPerson(token, p) {
         htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px"><p>Hi ' + esc_(String(p.name || '').split(' ')[0] || 'there') + ',</p>' +
           '<p>' + esc_(me.name) + ' added you to the Fit 2 Compete Track app. You\'ll see workouts, warmups, your progress and team updates there.</p>' +
           '<p><a href="' + APP_URL + '">Open the app</a> and sign in with this email address. We\'ll email you a code.</p>' +
-          '<p>On your phone, add it to your Home Screen so it opens like an app.</p></div>' });
+          '<p>On your phone, tap <b>Save to App</b> at the top so it opens like an app.</p>' +
+          '<p>Sign-in codes come from nruffin@theruffingroup.com. If one lands in spam, mark it <b>Not spam</b> so the next ones arrive in your inbox.</p></div>' });
     } catch (x) { log_(me.email, 'invite_failed', String(x)); }
   }
   log_(me.email, 'add_person', email + ' ' + role);
