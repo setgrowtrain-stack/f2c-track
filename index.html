@@ -76,7 +76,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD = '1.0.6';
+var BUILD = '1.0.7';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = 'today', SAVING = 0;
@@ -146,8 +146,13 @@ function showLogin(msg) {
     var em = $('#em').value.trim(); if (!em) return;
     localStorage.setItem('f2ct-email', em); this.disabled = true;
     var b = this;
-    api('requestCode', em).then(function () { $('#codebox').style.display = ''; $('#code').focus(); toast('Code sent. Check your email.'); })
-      .catch(fail).then(function () { b.disabled = false; });
+    api('requestCode', em).then(function (r) {
+      if (r && r.pending) { $('#main').innerHTML = '<div class="card" style="margin-top:30px"><h2 style="margin-top:0">Request sent</h2><p>' + esc(em) + ' isn\'t on the team list yet. Coach Nicholas and Coach Deidra just got an email to approve you.</p><p class="muted">You\'ll get an email when you\'re approved. Then come back and sign in.</p><button class="btn alt wide" onclick="showLogin()">Back</button></div>'; return; }
+      $('#codebox').style.display = ''; $('#code').focus(); toast('Code sent. Check your email (and spam).');
+    }).catch(function (e) {
+      if (e.code === 'wait') { $('#codebox').style.display = ''; $('#code').focus(); }
+      fail(e);
+    }).then(function () { b.disabled = false; });
   };
   $('#em').onkeydown = function (e) { if (e.key === 'Enter') $('#go').click(); };
   var ver = function () {
@@ -181,7 +186,24 @@ function showConsent() {
 }
 
 /* --------------------------------------------------------------- shell */
+function accessLink() {
+  var q = new URLSearchParams(location.search), act = q.get('access'), em = q.get('e'), sg = q.get('s');
+  if (!act || !em) return false;
+  var label = act === 'deny' ? 'Deny ' + em + '?' : 'Approve ' + em + ' as ' + (act === 'parent' ? 'a parent' : act === 'coach' ? 'a coach' : 'an athlete') + '?';
+  $('#main').innerHTML = '<div class="card" style="margin-top:30px"><h2 style="margin-top:0">' + esc(label) + '</h2><p class="muted">' + (act === 'deny' ? 'They won\'t be able to sign in and you won\'t get more alerts about this email.' : 'They\'ll be added to the team list and emailed to sign in.') + '</p><div class="row2"><button class="btn ' + (act === 'deny' ? 'red' : '') + '" id="yes">' + (act === 'deny' ? 'Deny' : 'Approve') + '</button><button class="btn alt" id="no">Cancel</button></div></div>';
+  function clean() { history.replaceState(null, '', location.pathname); }
+  $('#no').onclick = function () { clean(); start(); };
+  $('#yes').onclick = function () {
+    this.disabled = true;
+    api('accessDecision', act, em, sg).then(function (r) {
+      clean(); toast(r.done === 'denied' ? 'Denied.' : em + ' approved and emailed.', 3500); start();
+      if (r.done !== 'denied' && D && isCoach()) { TAB = 'team'; render(); }
+    }).catch(function (e) { fail(e); clean(); start(); });
+  };
+  return true;
+}
 function start() {
+  if (API_URL && accessLink()) return;
   if (!API_URL) { $('#main').innerHTML = '<div class="card"><h2 style="margin-top:0">Almost ready</h2><p class="muted">The app is built but not connected to its Google backend yet. Coach Nicholas is finishing setup.</p></div>'; return; }
   if (!TOKEN) return showLogin();
   return reload().then(render).catch(function (e) { if (!TOKEN) showLogin(e.message); else { $('#main').innerHTML = '<div class="card">' + esc(e.message) + '<div style="margin-top:10px"><button class="btn alt" onclick="start()">Try again</button></div></div>'; } });

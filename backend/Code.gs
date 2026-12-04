@@ -13,7 +13,7 @@ var APP_URL = 'https://setgrowtrain-stack.github.io/f2c-track/';
 var SESSION_DAYS = 365;
 var CODE_MINUTES = 10;
 var CONSENT_VERSION = '1';
-var VERSION = '1.0.2';
+var VERSION = '1.0.3';
 var REPLY_TO = 'nruffin@theruffingroup.com';
 
 var GROUPS = ['Sprints', 'Hurdles', 'Distance', 'Jumps', 'Throws', 'Multi'];
@@ -78,7 +78,7 @@ function doGet() {
 }
 
 var API = {
-  requestCode: requestCode, verifyCode: verifyCode, signOut: signOut,
+  requestCode: requestCode, verifyCode: verifyCode, signOut: signOut, accessDecision: accessDecision,
   load: load, acceptConsent: acceptConsent,
   addPerson: addPerson, updatePerson: updatePerson,
   postUpdate: postUpdate, removeUpdate: removeUpdate, markSeen: markSeen,
@@ -96,7 +96,7 @@ function doPost(e) {
     var fn = API.hasOwnProperty(body.fn) ? API[body.fn] : null;
     if (!fn) throw err_('bad_request', 'Unknown request.');
     var lock = null;
-    if (!/^(requestCode|load|version)$/.test(body.fn)) { lock = LockService.getScriptLock(); lock.waitLock(20000); }
+    if (!/^(requestCode|load|version|accessDecision)$/.test(body.fn)) { lock = LockService.getScriptLock(); lock.waitLock(20000); }
     try { out = { ok: true, result: fn.apply(null, Array.isArray(body.args) ? body.args : []) }; }
     finally { if (lock) lock.releaseLock(); }
   } catch (x) {
@@ -144,10 +144,14 @@ function requestCode(email) {
   email = String(email || '').trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw err_('bad_email', 'That email address doesn\'t look right.');
   var cache = CacheService.getScriptCache();
-  if (cache.get('wait:' + email)) throw err_('wait', 'A code was just sent. Wait a minute before asking for another.');
-  cache.put('wait:' + email, '1', 60);
+  if (cache.get('wait:' + email)) throw err_('wait', 'A code was just sent. Use the newest code in your email, or ask again in 30 seconds.');
+  cache.put('wait:' + email, '1', 30);
   var user = getUser_(email);
-  if (!user) { log_(email, 'code_denied', 'not on roster'); throw err_('not_added', 'This email isn\'t on the team list yet. Ask Coach Nicholas or Coach Deidra to add you.'); }
+  if (!user) {   // like the main app: anyone can ask, a coach approves once by email
+    log_(email, 'code_denied', 'not on roster');
+    if (blocked_().indexOf(email) < 0) { try { notifyAccessRequest_(email); } catch (x) { log_(email, 'alert_failed', String(x)); } }
+    return { sent: true, pending: true };
+  }
   var code = String(Math.floor(100000 + Math.random() * 900000));
   cache.put('code:' + email, hash_(email + ':' + code), CODE_MINUTES * 60);
   cache.put('tries:' + email, '0', CODE_MINUTES * 60);
@@ -283,6 +287,53 @@ function updatePerson(token, email, f) {
   if (f.grad !== undefined) sh.getRange(r, 8).setValue(String(f.grad));
   log_(me.email, 'update_person', email + ' ' + JSON.stringify(f));
   return true;
+}
+
+
+/* ------------------------------------------------------- access requests */
+/* Same as the main Fit 2 Compete app: an email that isn't on the list can ask; every coach gets an email
+   with Approve buttons (athlete, parent or coach) and Deny. Approving adds them and emails them to sign in. */
+
+function coaches_() { return users_().filter(function (c) { return c.active && c.role === 'coach'; }).map(function (c) { return c.email; }); }
+function blocked_() { return String(prop_('BLOCKED') || '').split(',').filter(String); }
+function sig_(act, email) { return hash_('access|' + act + '|' + email).slice(0, 24); }
+
+function notifyAccessRequest_(email) {
+  var cache = CacheService.getScriptCache();
+  if (cache.get('asked:' + email)) return;
+  cache.put('asked:' + email, '1', 21600);
+  var link = function (act) { return APP_URL + '?access=' + act + '&e=' + encodeURIComponent(email) + '&s=' + sig_(act, email); };
+  var btn = function (href, label, bg) { return '<a href="' + href + '" style="display:inline-block;padding:11px 18px;margin:5px 6px 5px 0;border-radius:10px;background:' + bg + ';color:#fff;font-weight:bold;text-decoration:none">' + label + '</a>'; };
+  var when = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'MMM d, h:mm a');
+  coaches_().forEach(function (a) {
+    MailApp.sendEmail({ to: a, name: APP_NAME, subject: APP_NAME + ': ' + email + ' wants to sign in',
+      body: email + ' asked to sign in to ' + APP_NAME + ' (' + when + '). Open this email in Gmail to use the Approve buttons, or add them in the app under Team.',
+      htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px;color:#0f172a"><p><b>' + esc_(email) + '</b> asked to sign in to ' + APP_NAME + ' (' + when + '). They aren\'t on the team list yet, so no code was sent.</p>' +
+        '<p>' + btn(link('athlete'), 'Approve as athlete', '#15803d') + btn(link('parent'), 'Approve as parent', '#0e7490') + btn(link('coach'), 'Approve as coach', '#1d4ed8') + btn(link('deny'), 'Deny', '#b91c1c') + '</p>' +
+        '<p style="color:#475569;font-size:13px">Approving adds them and emails them to sign in. You can set their event group or link a parent to their kid in the app under Team. Deny keeps them out and stops alerts about this email.</p></div>' });
+  });
+  log_(email, 'access_alert_sent', coaches_().join(', '));
+}
+
+function accessDecision(act, email, s) {
+  email = String(email || '').trim().toLowerCase();
+  if (['athlete', 'parent', 'coach', 'deny'].indexOf(act) < 0 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw err_('bad_request', 'That link is incomplete.');
+  if (String(s || '') !== sig_(act, email)) throw err_('denied', 'This link isn\'t valid. Use the buttons in the newest alert email.');
+  var props = PropertiesService.getScriptProperties();
+  if (act === 'deny') {
+    var b = blocked_(); if (b.indexOf(email) < 0) { b.push(email); props.setProperty('BLOCKED', b.join(',')); }
+    log_(email, 'access_denied', 'by coach link');
+    return { done: 'denied', email: email };
+  }
+  props.setProperty('BLOCKED', blocked_().filter(function (x) { return x !== email; }).join(','));
+  var sh = sheet_('Users'), r = findRow_(sh, 1, email);
+  if (r) { sh.getRange(r, 3).setValue(act); sh.getRange(r, 6).setValue(true); }
+  else sh.appendRow([email, email.split('@')[0], act, '', '', true, new Date(), '']);
+  MailApp.sendEmail({ to: email, name: APP_NAME, replyTo: REPLY_TO, subject: 'You\'re approved for ' + APP_NAME,
+    body: 'You\'re all set. Go to ' + APP_URL + ', enter this email address and tap Email me a code. Check spam if you don\'t see it.',
+    htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px;color:#0f172a"><p>You\'re all set. Go to <a href="' + APP_URL + '">' + APP_URL + '</a>, enter this email address and tap <b>Email me a code</b>. The code arrives within a minute; check spam if you don\'t see it.</p><p>Tap <b>Save to App</b> at the top so it opens like an app.</p></div>' });
+  log_(email, 'access_approved', act + ' by coach link; user emailed');
+  return { done: 'approved', role: act, email: email };
 }
 
 /* -------------------------------------------------------------- consent */
