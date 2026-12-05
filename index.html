@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.3.5';
+var BUILD='1.3.6';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = 'today', SAVING = 0;
@@ -1361,6 +1361,15 @@ function updateForm() {
 /* --------------------------------------------------------------- boot */
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 document.addEventListener('visibilitychange', function () { if (!document.hidden && D && !busy()) { FRESH = 0; refresh(); } });
+/* Always run the newest version: if the site has a newer build than this copy, clear the saved copy and reload once. */
+(function () {
+  try { var lg = document.querySelector('.logo small'); if (lg) lg.insertAdjacentHTML('beforeend', ' <span style="opacity:.5;letter-spacing:0">v' + BUILD + '</span>'); } catch (e) {}
+  fetch('version.json?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+    if (!j || !j.v || j.v === BUILD || sessionStorage.getItem('f2ct-upd') === j.v) return;
+    sessionStorage.setItem('f2ct-upd', j.v);
+    (window.caches ? caches.keys().then(function (k) { return Promise.all(k.map(function (n) { return caches.delete(n); })); }) : Promise.resolve()).then(function () { if (!busy()) location.reload(); });
+  }).catch(function () {});
+})();
 start();
 </script>
 </body>
