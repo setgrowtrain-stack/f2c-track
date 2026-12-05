@@ -526,7 +526,7 @@ function workoutMode(w) {
     $('#qt', el).onclick = close;
     $('#go', el).onclick = function () {
       if (!chosen().length) return toast('Pick at least one athlete.');
-      if (!tookAtt && w.date === t) {   // first time today: save the picks as attendance
+      if (!tookAtt && !split && w.date === t) {   // first time today: save the picks as attendance
         var p = {}; inGroup.forEach(function (a) { p[a.email] = !!pick[a.email]; });
         authed('saveAttendance', t, p).then(function () { tookAtt = true; }).catch(fail);
         inGroup.forEach(function (a) { if (pick[a.email]) D.attendance.push({ date: t, athlete: a.email, present: true }); });
