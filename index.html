@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.2.3';
+var BUILD='1.2.4';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = 'today', SAVING = 0;
@@ -651,7 +651,7 @@ function workoutEditor(w) {
 var TT = null;
 function ttLoad() { try { TT = JSON.parse(localStorage.getItem('f2ct-tt') || 'null'); } catch (e) { TT = null; } if (TT && TT.day !== localDay()) TT = null; }
 function ttSave() { try { localStorage.setItem('f2ct-tt', JSON.stringify(TT)); } catch (e) {} }
-function ttRest(ev) { return /^200/.test(ev) ? 600 : /^(100|60|55)/.test(ev) ? 360 : 600; }
+function ttRest(ev) { return /^400/.test(ev) ? 3600 : /^200/.test(ev) ? 600 : /^(100|60|55)/.test(ev) ? 360 : 600; }
 function ttNeeds(email, ev) {   // seconds of rest still needed before this athlete can run ev
   var last = (TT.runs || []).filter(function (r) { return r.a === email; }).pop();
   if (!last) return 0;
@@ -668,7 +668,7 @@ function timeTrial() {
   function setup() {
     var ath = athletes();
     el.innerHTML = '<div class="top"><b style="color:var(--text)">TIME TRIAL</b><a href="#" id="x">Close</a></div>' +
-      '<label>Event</label><div class="seg" id="ev">' + ['100m', '200m', '60m'].map(function (e) { return '<button data-v="' + e + '">' + e + '</button>'; }).join('') + '</div>' +
+      '<label>Event</label><div class="seg" id="ev">' + ['100m', '200m', '400m', '60m'].map(function (e) { return '<button data-v="' + e + '">' + e + '</button>'; }).join('') + '</div>' +
       '<label>Who is running? (in running order)</label><div class="row2" style="margin-bottom:6px"><button class="btn alt sm" id="all">Everyone</button><button class="btn alt sm" id="none">Clear</button></div>' +
       '<div id="who">' + ath.map(function (a) { return '<label class="chk" style="margin:4px 0"><input type="checkbox" data-e="' + esc(a.email) + '" checked> ' + esc(a.name) + ' <span class="muted small">' + esc(a.group) + '</span></label>'; }).join('') + '</div>' +
       (ath.length ? '' : '<p class="muted">Add athletes in the Team tab first.</p>') +
@@ -790,7 +790,7 @@ function timeTrial() {
         if (!e) return;
         TT.queue = TT.queue.filter(function (x) { return x !== e; });
         TT.runs.push({ a: e, ev: TT.ev, at: started });
-        if (pulled[i]) { pulledNames.push(e); if (!TT.reruns[e]) { TT.reruns[e] = 1; TT.queue.push(e); } }
+        if (pulled[i]) { pulledNames.push(e); if (!TT.reruns[e] && !/^400/.test(TT.ev)) { TT.reruns[e] = 1; TT.queue.push(e); } }   // no same-day rerun of a 400
       });
       TT.done.push(laneEmails); ttSave();
       var meta = { event: TT.ev, heat: heatNo, lanes: laneEmails, pulled: pulledNames };
