@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.3.2';
+var BUILD='1.3.3';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = 'today', SAVING = 0;
@@ -291,12 +291,9 @@ function rToday() {
       '<div class="pirow" id="ttBtn"><span class="ic">⏱</span><div class="tx"><div class="t">Time trial</div><div class="s">Lanes, Go button, rest countdown</div></div><span class="chev">›</span></div>' +
       '<div class="pirow" id="newUpd"><span class="ic">📣</span><div class="tx"><div class="t">Post an update</div><div class="s">Athletes and parents see it in the app</div></div><span class="chev">›</span></div></div>';
     var tw = D.workouts.filter(function (w) { return w.date === t; });
-    h += '<h2>Today\'s workouts</h2>' + (tw.length ? '<div class="pilist">' + tw.map(function (w) { return wRow(w); }).join('') + '</div>' : '<div class="card muted">Nothing posted for today. <a href="#" id="newW">Write one</a></div>');
-    if (tw.length) h += '<div class="card">' + tw.map(function (w) { return '<button class="btn wide" style="margin:3px 0" data-start="' + esc(w.id) + '">▶ Start workout' + (tw.length > 1 ? ': ' + esc(w.title) : '') + '</button>'; }).join('') + '</div>';
-    if (tw.length) h += '<h2>Put in times</h2><div class="pilist">' + tw.map(function (w) { return w.items.map(function (it, i) { return liRow(w, i); }).join(''); }).join('') + '</div>';
+    h += '<h2>Today\'s plan</h2>' + (tw.length ? dayOverview(tw) + '<button class="btn wide" id="goW" style="margin-top:6px">Open Workouts to start ›</button>' : '<div class="card muted">Nothing posted for today. <a href="#" id="newW">Write one</a></div>');
     var noConsent = ath.filter(function (a) { return !a.parentConsent; });
     if (noConsent.length) h += '<div class="pilist"><div class="pirow" data-go="team"><span class="ic">📝</span><div class="tx"><div class="t">' + noConsent.length + ' athlete' + (noConsent.length > 1 ? 's' : '') + ' without a parent\'s OK</div><div class="s">' + esc(noConsent.map(function (a) { return first(a.name); }).join(', ')) + '</div></div><span class="dot y"></span><span class="chev">›</span></div></div>';
-    h += '<h2>Warmup</h2><div class="card"><button class="btn wide" data-wm="practice">Run the team warmup</button></div>';
   }
   $('#main').innerHTML = h;
   bindCommon();
@@ -305,7 +302,8 @@ function rToday() {
   var rl = $('#rdyList'); if (rl) rl.onclick = readinessList;
   var nu = $('#newUpd'); if (nu) nu.onclick = updateForm;
   bindLi($('#main'));
-  $$('[data-start]').forEach(function (b) { b.onclick = function () { workoutMode(workoutById(b.dataset.start)); }; });
+  var gw = $('#goW'); if (gw) gw.onclick = function () { TAB = 'workouts'; render(); scrollTo(0, 0); };
+  $$('[data-ov]').forEach(function (r) { r.onclick = function () { openWorkout(r.dataset.ov); }; });
   var tb = $('#ttBtn'); if (tb) tb.onclick = timeTrial;
   var nw = $('#newW'); if (nw) nw.onclick = function (e) { e.preventDefault(); workoutEditor({ date: localDay() }); };
 }
@@ -376,6 +374,11 @@ function attendanceSheet(date) {
 
 /* ------------------------------------------------------------ workouts */
 /* Workouts of the same day stay in the order they were posted (All Together, Group B, Group A, All Together cooldown). dir 1 = oldest day first, -1 = newest first. */
+/* Today tab: the day at a glance. Warmup always first, then each part in order. */
+function dayOverview(tw) {
+  return '<div class="pilist"><div class="pirow"><span class="ic">🔥</span><div class="tx"><div class="t">Team warmup</div><div class="s">Dynamic stretches, 800 m jog, foot and form drills, advanced drills, plyos</div></div></div>' +
+    tw.map(function (w) { return '<div class="pirow" data-ov="' + esc(w.id) + '"><span class="ic">' + (/^group/i.test(w.title) ? '👥' : '🏃') + '</span><div class="tx"><div class="t">' + esc(w.title) + '</div><div class="s">' + esc(w.items.map(function (it) { return it.name; }).join(' · ')) + '</div></div><span class="chev">›</span></div>'; }).join('') + '</div>';
+}
 function wSort(dir) { var k = {}; D.workouts.forEach(function (w, i) { k[w.id] = i; }); return function (a, b) { return a.date !== b.date ? (a.date < b.date ? -dir : dir) : k[a.id] - k[b.id]; }; }
 function rWorkouts() {
   var t = localDay(), h = '';
@@ -388,6 +391,8 @@ function rWorkouts() {
     }).join('') + '</div>';
     var list = D.workouts.slice().sort(wSort(-1));
     var upcoming = list.filter(function (w) { return w.date >= t; }).sort(wSort(1)), past = list.filter(function (w) { return w.date < t; }).slice(0, 40);
+    var todays = upcoming.filter(function (w) { return w.date === t; });
+    if (todays.length) h += '<div class="card" style="margin-top:8px"><button class="btn wide" id="startDay">▶ Start today\'s workout</button><div class="muted small" style="margin-top:6px">Attendance, the full warmup with the 800 m jog, then every part below in order.</div></div>';
     h += '<h2>Today and coming up</h2>' + (upcoming.length ? byDate(upcoming, null) : '<div class="card muted">Nothing posted yet.</div>');
     if (past.length) h += '<h2>Past</h2>' + byDate(past, null);
   } else {
@@ -402,6 +407,8 @@ function rWorkouts() {
   bindCommon();
   var nw = $('#nw'); if (nw) nw.onclick = function () { workoutEditor({ date: localDay() }); };
   var ask = $('#ask'); if (ask) ask.onclick = askClaude;
+  var sd = $('#startDay'); if (sd) sd.onclick = function () { dayMode(D.workouts.filter(function (w) { return w.date === localDay(); }).sort(wSort(1)), true); };
+  $$('[data-wu]').forEach(function (r) { r.onclick = function () { warmupMode('practice'); }; });
   $$('[data-rq]').forEach(function (el) { el.onclick = function () { requestSheet(el.dataset.rq); }; });
 }
 function askClaude() {
@@ -430,7 +437,7 @@ function requestSheet(id) {
 function byDate(list, email) {
   var out = '', cur = null, buf = [];
   function flush() { if (buf.length) out += '<h3>' + esc(niceDay(cur)) + '</h3><div class="pilist">' + buf.join('') + '</div>'; buf = []; }
-  list.forEach(function (w) { if (w.date !== cur) { flush(); cur = w.date; } buf.push(wRow(w, email)); });
+  list.forEach(function (w) { if (w.date !== cur) { flush(); cur = w.date; if (!email && isCoach()) buf.push('<div class="pirow" data-wu="1"><span class="ic">🔥</span><div class="tx"><div class="t">Team warmup <span class="muted small">always first</span></div><div class="s">Dynamic stretches · 800 m jog · foot and form drills · advanced drills · plyos</div></div><span class="chev">›</span></div>'); } buf.push(wRow(w, email)); });
   flush(); return out;
 }
 function workoutById(id) { return D.workouts.filter(function (w) { return w.id === id; })[0]; }
@@ -497,17 +504,28 @@ function coachWorkout(w) {
     bindLi(bd);
   });
 }
-/* Coach workout mode, like warmup mode: pick who's working out, then one drill per screen with a box per rep for each athlete, and a rest timer. */
 function restSecs(txt) { var m = String(txt || '').match(/(\d+(?:\.\d+)?)\s*(min|s\b|sec)/i); if (!m) return 120; return Math.round(Number(m[1]) * (/min/i.test(m[2]) ? 60 : 1)); }
-function workoutMode(w) {
-  if (!w) return;
-  var t = localDay(), started = Date.now(), i = -1, rest = 0, restEnd = 0;
-  var inGroup = athletes().filter(function (a) { return w.group === 'All' || groupsOf(a.email).indexOf(w.group) >= 0; });
-  var here = {}; D.attendance.forEach(function (a) { if (a.date === w.date && a.present) here[a.athlete] = 1; });
-  var tookAtt = Object.keys(here).length > 0, pick = {};
-  // split-group workouts ("Group A: …") start with nobody checked, or whoever already has results in it; others start from attendance
-  var split = /^group\b/i.test(w.title), had = {}; D.results.forEach(function (r) { if (r.workoutId === w.id) had[r.athlete] = 1; });
-  inGroup.forEach(function (a) { pick[a.email] = split ? !!had[a.email] : (tookAtt ? !!here[a.email] : false); });
+/* Coach session runner. Start today's workout = attendance, the full team warmup (with the 800 m jog), then every part of the day in order
+   (All Together, Group B, Group A, All Together). Group parts ("Group A: …") ask which athletes are in that group the first time you reach them. */
+function workoutMode(w) { if (w) dayMode([w], false); }
+function dayMode(ws, withWarmup) {
+  ws = (ws || []).filter(Boolean); if (!ws.length) return;
+  var t = localDay(), date = ws[0].date, started = Date.now(), restEnd = 0, k = 0, wuLogged = false;
+  var here = {}; D.attendance.forEach(function (a) { if (a.date === date && a.present) here[a.athlete] = 1; });
+  var tookAtt = Object.keys(here).length > 0, picks = {}, asked = {}, showAll = false;
+  var steps = [];
+  if (withWarmup) D.warmups.forEach(function (m) { steps.push({ wu: m }); });
+  ws.forEach(function (w) { w.items.forEach(function (it, i) { steps.push({ w: w, i: i }); }); });
+  if (!steps.length) return toast('Nothing in this workout yet.');
+  function inGroup(w) { return athletes().filter(function (a) { return w.group === 'All' || groupsOf(a.email).indexOf(w.group) >= 0; }); }
+  function isSplit(w) { return /^group\b/i.test(w.title); }
+  function initPick(w) {
+    if (picks[w.id]) return; var had = {}, p = {};
+    D.results.forEach(function (r) { if (r.workoutId === w.id) had[r.athlete] = 1; });
+    inGroup(w).forEach(function (a) { p[a.email] = isSplit(w) ? !!had[a.email] : (tookAtt ? !!here[a.email] : true); });
+    picks[w.id] = p;
+  }
+  function chosen(w) { initPick(w); return inGroup(w).filter(function (a) { return picks[w.id][a.email]; }); }
   var el = document.createElement('div'); el.className = 'wm'; el.style.overflow = 'auto'; document.body.appendChild(el);
   function clock(ms) { var s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   var tick = setInterval(function () {
@@ -515,86 +533,123 @@ function workoutMode(w) {
     var r = $('#rst', el); if (r && restEnd) { var left = restEnd - Date.now(); if (left <= 0) { restEnd = 0; r.textContent = 'Rest over: GO'; r.classList.remove('alt'); try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (e) {} } else r.textContent = 'Rest ' + clock(left) + ' (tap to stop)'; }
   }, 250);
   function close() { clearInterval(tick); el.remove(); render(); }
-  function chosen() { return inGroup.filter(function (a) { return pick[a.email]; }); }
-  var showAll = false;
-  function shown() { return tookAtt && !showAll ? inGroup.filter(function (a) { return here[a.email]; }) : inGroup; }
-  /* Step 1 of the day: who's here. Only those athletes show up in the workouts after that. */
-  function drawAtt() {
-    var att = {}; inGroup.forEach(function (a) { att[a.email] = !!here[a.email]; });
+  function head(label) {
+    return '<div class="top"><span>' + esc(label) + '</span><span>' + (k + 1) + ' of ' + steps.length + ' · <span class="wclk"></span></span></div>' +
+      '<div class="bar" style="margin-bottom:10px"><i style="width:' + ((k + 1) / steps.length * 100) + '%"></i></div>';
+  }
+  function saveHere(att) {
+    here = {}; Object.keys(att).forEach(function (e) { if (att[e]) here[e] = 1; }); tookAtt = true; picks = {};
+    D.attendance = D.attendance.filter(function (x) { return x.date !== date; }).concat(Object.keys(here).map(function (e) { return { date: date, athlete: e, present: true }; }));
+    var all = {}; athletes().forEach(function (a) { all[a.email] = !!here[a.email]; });
+    authed('saveAttendance', date, all).catch(fail);
+  }
+  function logWarm() {
+    if (wuLogged || !withWarmup) return; wuLogged = true;
+    var mins = Math.round((Date.now() - started) / 60000);
+    Object.keys(here).forEach(function (e) { authed('logWarmup', { athlete: e, where: 'practice', done: D.warmups.length, total: D.warmups.length, minutes: mins, date: date }).catch(function () {}); });
+  }
+  function checks(list, state, extra) {
+    return list.map(function (a) { return '<label class="att" style="font-size:17px"><span>' + esc(a.name) + (extra ? extra(a) : '') + '</span><input type="checkbox" style="width:28px;height:28px;accent-color:var(--blue)" data-p="' + esc(a.email) + '"' + (state[a.email] ? ' checked' : '') + '></label>'; }).join('');
+  }
+  /* Step 1 of the day: who's here. Only those athletes show up after that. */
+  function drawAtt(after) {
+    var att = {}; athletes().forEach(function (a) { att[a.email] = !!here[a.email]; });
     function n() { return Object.keys(att).filter(function (e) { return att[e]; }).length; }
-    el.innerHTML = '<div class="top"><span>' + esc(w.title) + '</span><span class="wclk"></span></div>' +
-      '<div class="nm" style="font-size:24px">Attendance first: who\'s here?</div><div class="muted small">Only the athletes you check here show up in today\'s workouts.</div>' +
+    el.innerHTML = '<div class="top"><span>' + esc(ws.length > 1 ? 'Today\'s workout' : ws[0].title) + '</span><span class="wclk"></span></div>' +
+      '<div class="nm" style="font-size:24px">Attendance first: who\'s here?</div><div class="muted small">Only the athletes you check here show up in today\'s workout.</div>' +
       '<div class="row2" style="margin:10px 0"><button class="btn alt sm" id="all">Everyone</button><button class="btn alt sm" id="none">Clear</button></div>' +
-      inGroup.map(function (a) { return '<label class="att" style="font-size:17px"><span>' + esc(a.name) + '</span><input type="checkbox" style="width:28px;height:28px;accent-color:var(--blue)" data-p="' + esc(a.email) + '"' + (att[a.email] ? ' checked' : '') + '></label>'; }).join('') +
+      checks(athletes(), att) +
       '<div class="row2" style="margin-top:14px"><button class="btn alt" id="qt">Cancel</button><button class="btn" id="go">Save attendance (<span id="cnt">' + n() + '</span>)</button></div>';
     $$('[data-p]', el).forEach(function (c) { c.onchange = function () { att[c.dataset.p] = c.checked; $('#cnt', el).textContent = n(); }; });
     $('#all', el).onclick = function () { $$('[data-p]', el).forEach(function (c) { c.checked = true; att[c.dataset.p] = true; }); $('#cnt', el).textContent = n(); };
     $('#none', el).onclick = function () { $$('[data-p]', el).forEach(function (c) { c.checked = false; att[c.dataset.p] = false; }); $('#cnt', el).textContent = n(); };
     $('#qt', el).onclick = close;
-    $('#go', el).onclick = function () {
-      if (!n()) return toast('Check at least one athlete.');
-      saveHere(att);
-      inGroup.forEach(function (a) { pick[a.email] = split ? !!had[a.email] : !!here[a.email]; });
-      drawPick();
-    };
+    $('#go', el).onclick = function () { if (!n()) return toast('Check at least one athlete.'); saveHere(att); after(); };
   }
-  function saveHere(att) {
-    here = {}; Object.keys(att).forEach(function (e) { if (att[e]) here[e] = 1; }); tookAtt = true;
-    D.attendance = D.attendance.filter(function (x) { return x.date !== t; }).concat(Object.keys(here).map(function (e) { return { date: t, athlete: e, present: true }; }));
-    var all = {}; athletes().forEach(function (a) { all[a.email] = !!here[a.email]; });
-    authed('saveAttendance', t, all).catch(fail);
-  }
-  function drawPick() {
-    var list = shown();
-    el.innerHTML = '<div class="top"><span>' + esc(w.title) + '</span><span class="wclk"></span></div>' +
-      '<div class="nm" style="font-size:24px">Who\'s working out?</div><div class="muted small">' + (split ? 'Check the athletes in this group.' : 'Checked from today\'s attendance.') + ' Showing ' + (tookAtt && !showAll ? 'the ' + list.length + ' here today' : 'everyone') + ' · <a href="#" id="sa">' + (showAll ? 'Only who\'s here' : 'Someone missing?') + '</a></div>' +
+  function drawPick(w, after) {
+    initPick(w);
+    var p = picks[w.id], list = tookAtt && !showAll ? inGroup(w).filter(function (a) { return here[a.email]; }) : inGroup(w);
+    function cnt() { return chosen(w).length; }
+    el.innerHTML = head(w.title) +
+      '<div class="nm" style="font-size:24px">Who\'s in ' + esc(isSplit(w) ? w.title.split(':')[0] : 'this part') + '?</div><div class="muted small">' + (isSplit(w) ? 'Check the athletes in this group.' : 'Checked from today\'s attendance.') + ' Showing ' + (tookAtt && !showAll ? 'the ' + list.length + ' here today' : 'everyone') + ' · <a href="#" id="sa">' + (showAll ? 'Only who\'s here' : 'Someone missing?') + '</a></div>' +
       '<div class="row2" style="margin:10px 0"><button class="btn alt sm" id="all">All shown</button><button class="btn alt sm" id="none">Clear</button></div>' +
-      list.map(function (a) { return '<label class="att" style="font-size:17px"><span>' + esc(a.name) + (here[a.email] ? '' : ' <span class="muted small">(not marked here)</span>') + '</span><input type="checkbox" style="width:28px;height:28px;accent-color:var(--blue)" data-p="' + esc(a.email) + '"' + (pick[a.email] ? ' checked' : '') + '></label>'; }).join('') +
-      '<div class="row2" style="margin-top:14px"><button class="btn alt" id="qt">Cancel</button><button class="btn" id="go">Start (<span id="cnt">' + chosen().length + '</span>)</button></div>';
-    $$('[data-p]', el).forEach(function (c) { c.onchange = function () { pick[c.dataset.p] = c.checked; $('#cnt', el).textContent = chosen().length; }; });
-    $('#all', el).onclick = function () { list.forEach(function (a) { pick[a.email] = true; }); drawPick(); };
-    $('#none', el).onclick = function () { inGroup.forEach(function (a) { pick[a.email] = false; }); drawPick(); };
-    $('#sa', el).onclick = function (e) { e.preventDefault(); showAll = !showAll; drawPick(); };
-    $('#qt', el).onclick = close;
+      checks(list, p, function (a) { return here[a.email] ? '' : ' <span class="muted small">(not marked here)</span>'; }) +
+      '<div class="row2" style="margin-top:14px"><button class="btn alt" id="bk">Back</button><button class="btn" id="go">Start (<span id="cnt">' + cnt() + '</span>)</button></div>';
+    $$('[data-p]', el).forEach(function (c) { c.onchange = function () { p[c.dataset.p] = c.checked; $('#cnt', el).textContent = cnt(); }; });
+    $('#all', el).onclick = function () { list.forEach(function (a) { p[a.email] = true; }); drawPick(w, after); };
+    $('#none', el).onclick = function () { Object.keys(p).forEach(function (e) { p[e] = false; }); drawPick(w, after); };
+    $('#sa', el).onclick = function (e) { e.preventDefault(); showAll = !showAll; drawPick(w, after); };
+    $('#bk', el).onclick = function () { if (k > 0) { k--; draw(true); } else close(); };
     $('#go', el).onclick = function () {
-      if (!chosen().length) return toast('Pick at least one athlete.');
-      // anyone picked who wasn't marked here gets added to today's attendance
-      if (w.date === t && chosen().some(function (a) { return !here[a.email]; })) { var att = {}; Object.keys(here).forEach(function (e) { att[e] = true; }); chosen().forEach(function (a) { att[a.email] = true; }); saveHere(att); }
-      i = 0; drawItem();
+      if (!cnt()) return toast('Pick at least one athlete.');
+      if (date === t && chosen(w).some(function (a) { return !here[a.email]; })) { var att = {}; Object.keys(here).forEach(function (e) { att[e] = true; }); chosen(w).forEach(function (a) { att[a.email] = true; }); var keep = picks[w.id]; saveHere(att); picks[w.id] = keep; }
+      asked[w.id] = 1; after();
     };
   }
-  function drawItem() {
+  function nav(nextLabel) {
+    return '<div class="row2" style="margin-top:12px"><button class="btn alt" id="bk"' + (k ? '' : ' disabled') + '>Back</button><button class="btn" id="nx">' + nextLabel + '</button></div>';
+  }
+  function nextLabel() {
+    if (k === steps.length - 1) return 'Finish';
+    var s = steps[k], n = steps[k + 1];
+    if (s.wu && !n.wu) return 'Warmup done';
+    if (s.wu) return 'Done, next';
+    return n.w !== s.w ? 'Next: ' + esc(n.w.title.split(':')[0]) : 'Next drill';
+  }
+  function bindNav() {
+    $('#bk', el).onclick = function () { restEnd = 0; if (k > 0) { k--; draw(true); } };
+    $('#nx', el).onclick = function () {
+      restEnd = 0;
+      if (steps[k].wu && (k === steps.length - 1 || !steps[k + 1].wu)) logWarm();
+      if (k < steps.length - 1) { k++; draw(); } else { toast('Workout finished: ' + clock(Date.now() - started) + '.'); close(); }
+    };
+    var q = $('#qt', el); if (q) q.onclick = function (e) { e.preventDefault(); close(); };
+  }
+  function drawWu(m) {
+    var firstWork = steps.findIndex(function (s) { return !s.wu; });
+    el.innerHTML = head('Warmup · ' + m.block) +
+      '<div class="nm">' + esc(m.name) + '</div><div class="dose">' + esc(m.dose) + '</div><div class="cue">' + esc(m.cues) + '</div>' +
+      (m.video ? '<div style="margin-top:14px"><button class="btn alt sm" id="vid">▶ Watch the demo</button></div>' : '') +
+      '<div class="clock" style="margin-top:auto">' + '<span class="wclk"></span></div>' + nav(nextLabel()) +
+      '<div style="text-align:center;margin-top:10px">' + (firstWork > 0 ? '<a href="#" id="skip" class="small">Skip the rest of the warmup</a> · ' : '') + '<a href="#" id="qt" class="small">Stop workout</a></div>';
+    el.scrollTop = 0; bindNav();
+    var v = $('#vid', el); if (v) v.onclick = function () { moveSheet(m.order); };
+    var sk = $('#skip', el); if (sk) sk.onclick = function (e) { e.preventDefault(); logWarm(); k = firstWork; draw(); };
+  }
+  function draw(back) {
+    var s = steps[k];
+    if (s.wu) return drawWu(s.wu);
+    if (isSplit(s.w) && !asked[s.w.id] && !back) return drawPick(s.w, function () { draw(); });
+    drawItem(s.w, s.i);
+  }
+  function drawItem(w, i) {
     var it = w.items[i], rs = {}; resultsForItem(w.id, i).forEach(function (r) { rs[r.athlete] = r; });
     var sec = restSecs(it.rest);
-    el.innerHTML = '<div class="top"><span>' + esc(w.title) + '</span><span>' + (i + 1) + ' of ' + w.items.length + ' · <span class="wclk"></span></span></div>' +
-      '<div class="bar" style="margin-bottom:10px"><i style="width:' + ((i + 1) / w.items.length * 100) + '%"></i></div>' +
+    el.innerHTML = head(w.title) +
       '<div class="nm" style="font-size:24px">' + esc(it.name) + '</div><div class="dose" style="font-size:18px">' + it.reps + (isBand(it) ? (it.reps > 1 ? ' sets' : ' set') : (it.reps > 1 ? ' reps' : ' rep')) + (it.target ? ' · ' + esc(it.target) : '') + '</div>' +
       (it.rest ? '<div class="muted small" style="margin-top:4px">Rest: ' + esc(it.rest) + '</div>' : '') +
       '<button class="btn alt wide" id="rst" style="margin:10px 0">Start rest ' + clock(sec * 1000) + '</button>' +
       (isBand(it) ? '' : '<div class="card" style="padding:8px 10px;margin:0 0 6px;position:sticky;top:0;z-index:2;background:var(--card2)"><div class="muted small" style="margin-bottom:6px">Tap ☐ Heat on each runner, then one Start for all. Stop each runner as they cross, or Stop all.</div><button class="btn wide" id="heat" disabled>Start heat</button></div>') +
-      chosen().map(function (a) {
+      chosen(w).map(function (a) {
         var vals = String((rs[a.email] || {}).values || '').split(',');
         return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:1">' + esc(a.name) + '</b>' + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') +
-          '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input placeholder="' + (isBand(it) ? 'Set ' + (k + 1) : '#' + (k + 1)) + '" value="' + esc(isBand(it) ? (vals[k] || '') : pad2(vals[k])) + '" data-k="' + k + '" inputmode="' + (isBand(it) ? 'numeric' : 'decimal') + '">'; }).join('') + '</div></div>';
-      }).join('') +
-      '<div class="row2" style="margin-top:12px"><button class="btn alt" id="bk">Back</button><button class="btn" id="nx">' + (i === w.items.length - 1 ? 'Finish' : 'Next drill') + '</button></div>' +
-      '<div style="text-align:center;margin-top:10px"><a href="#" id="who2" class="small">Change who\'s working out</a> · <a href="#" id="qt" class="small">Stop workout</a></div>';
+          '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, q) { return '<input placeholder="' + (isBand(it) ? 'Set ' + (q + 1) : '#' + (q + 1)) + '" value="' + esc(isBand(it) ? (vals[q] || '') : pad2(vals[q])) + '" data-k="' + q + '" inputmode="' + (isBand(it) ? 'numeric' : 'decimal') + '">'; }).join('') + '</div></div>';
+      }).join('') + nav(nextLabel()) +
+      '<div style="text-align:center;margin-top:10px"><a href="#" id="who2" class="small">Change who\'s in this part</a> · <a href="#" id="qt" class="small">Stop workout</a></div>';
     el.scrollTop = 0;
     setTimeout(function () { bindHeat(el); }, 0);
+    bindNav();
     $('#rst', el).onclick = function () { if (restEnd) { restEnd = 0; this.textContent = 'Start rest ' + clock(sec * 1000); this.classList.add('alt'); } else { restEnd = Date.now() + sec * 1000; this.classList.add('alt'); } };
-    $('#bk', el).onclick = function () { restEnd = 0; if (i > 0) { i--; drawItem(); } else drawPick(); };
-    $('#nx', el).onclick = function () { restEnd = 0; if (i < w.items.length - 1) { i++; drawItem(); } else { toast('Workout finished: ' + clock(Date.now() - started) + '.'); close(); } };
-    $('#who2', el).onclick = function (e) { e.preventDefault(); drawPick(); };
-    $('#qt', el).onclick = function (e) { e.preventDefault(); close(); };
+    $('#who2', el).onclick = function (e) { e.preventDefault(); drawPick(w, function () { drawItem(w, i); }); };
     $$('[data-a]', el).forEach(function (card) {
       var em = card.dataset.a, timer = null; bindSw(card); bindBand(card, function () { var f = $('[data-k]', card); if (f) f.dispatchEvent(new Event('input')); });
       $$('[data-k]', card).forEach(function (x) { x.addEventListener('input', function () {
         clearTimeout(timer); $('[data-st]', card).textContent = '…';
         timer = setTimeout(function () {
           var vals = $$('[data-k]', card).map(function (y) { return isBand(it) ? y.value.trim() : pad2(y.value); });
-          var old = rs[em] || {}, rec = { workoutId: w.id, athlete: em, item: i, values: vals.join(','), done: vals.filter(String).length === it.reps, note: card.dataset.band ? 'Band: ' + card.dataset.band : (old.note || '') }, ii = i;
+          var old = rs[em] || {}, rec = { workoutId: w.id, athlete: em, item: i, values: vals.join(','), done: vals.filter(String).length === it.reps, note: card.dataset.band ? 'Band: ' + card.dataset.band : (old.note || '') };
           authed('logResult', rec).then(function () {
-            D.results = D.results.filter(function (r) { return !(r.workoutId === w.id && r.athlete === em && r.item === ii); }).concat([rec]); rs[em] = rec;
+            D.results = D.results.filter(function (r) { return !(r.workoutId === w.id && r.athlete === em && r.item === i); }).concat([rec]); rs[em] = rec;
             try { localStorage.setItem('f2ct-d', JSON.stringify({ t: TOKEN.slice(0, 12), d: D })); } catch (e) {}
             $('[data-st]', card).textContent = 'Saved ✓';
           }).catch(function (e) { $('[data-st]', card).textContent = 'Not saved'; fail(e); });
@@ -602,7 +657,7 @@ function workoutMode(w) {
       }); });
     });
   }
-  if (!tookAtt && w.date === t) drawAtt(); else drawPick();
+  if (!tookAtt && date === t) drawAtt(function () { draw(); }); else draw();
 }
 /* Coach: one drill, every athlete who's here, a box per rep. Saves as you type. */
 function liRow(w, i) {
@@ -972,7 +1027,7 @@ function warmupMode(where) {
       var hereNow = D.attendance.filter(function (a) { return a.date === localDay() && a.present; }).map(function (a) { return a.athlete; });
       if (where === 'practice') hereNow.forEach(function (e) { authed('logWarmup', { athlete: e, where: 'practice', done: n, total: list.length, minutes: mins, date: localDay() }).catch(function () {}); });
       toast('Warmup finished: ' + mins + ' min.' + (tw.length ? ' Starting the workout.' : ''));
-      if (tw.length) workoutMode(tw[0]);
+      if (tw.length) dayMode(tw, false);
       return;
     }
     authed('logWarmup', { where: where, done: n, total: list.length, minutes: mins, date: localDay() }).then(function () { toast('Warmup logged. ' + n + ' of ' + list.length + ' moves.'); refresh(); }).catch(fail);
