@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.2.8';
+var BUILD='1.2.9';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = 'today', SAVING = 0;
@@ -503,7 +503,9 @@ function workoutMode(w) {
   var inGroup = athletes().filter(function (a) { return w.group === 'All' || groupsOf(a.email).indexOf(w.group) >= 0; });
   var here = {}; D.attendance.forEach(function (a) { if (a.date === w.date && a.present) here[a.athlete] = 1; });
   var tookAtt = Object.keys(here).length > 0, pick = {};
-  inGroup.forEach(function (a) { pick[a.email] = tookAtt ? !!here[a.email] : false; });
+  // split-group workouts ("Group A: …") start with nobody checked, or whoever already has results in it; others start from attendance
+  var split = /^group\b/i.test(w.title), had = {}; D.results.forEach(function (r) { if (r.workoutId === w.id) had[r.athlete] = 1; });
+  inGroup.forEach(function (a) { pick[a.email] = split ? !!had[a.email] : (tookAtt ? !!here[a.email] : false); });
   var el = document.createElement('div'); el.className = 'wm'; el.style.overflow = 'auto'; document.body.appendChild(el);
   function clock(ms) { var s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   var tick = setInterval(function () {
@@ -514,7 +516,7 @@ function workoutMode(w) {
   function chosen() { return inGroup.filter(function (a) { return pick[a.email]; }); }
   function drawPick() {
     el.innerHTML = '<div class="top"><span>' + esc(w.title) + '</span><span class="wclk"></span></div>' +
-      '<div class="nm" style="font-size:24px">Who\'s working out?</div><div class="muted small">' + (tookAtt ? 'Checked from today\'s attendance.' : 'Tap everyone who\'s here. This also takes attendance.') + '</div>' +
+      '<div class="nm" style="font-size:24px">Who\'s working out?</div><div class="muted small">' + (split ? 'Check the athletes in this group.' : tookAtt ? 'Checked from today\'s attendance.' : 'Tap everyone who\'s here. This also takes attendance.') + '</div>' +
       '<div class="row2" style="margin:10px 0"><button class="btn alt sm" id="all">Everyone</button><button class="btn alt sm" id="none">Clear</button></div>' +
       inGroup.map(function (a) { return '<label class="att" style="font-size:17px"><span>' + esc(a.name) + '</span><input type="checkbox" style="width:28px;height:28px;accent-color:var(--blue)" data-p="' + esc(a.email) + '"' + (pick[a.email] ? ' checked' : '') + '></label>'; }).join('') +
       '<div class="row2" style="margin-top:14px"><button class="btn alt" id="qt">Cancel</button><button class="btn" id="go">Start (<span id="cnt">' + chosen().length + '</span>)</button></div>';
