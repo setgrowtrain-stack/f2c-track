@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.3.3';
+var BUILD='1.3.4';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = 'today', SAVING = 0;
@@ -605,7 +605,31 @@ function dayMode(ws, withWarmup) {
     };
     var q = $('#qt', el); if (q) q.onclick = function (e) { e.preventDefault(); close(); };
   }
+  var JOG = {};   // email -> Times row id of today's warmup jog time
+  function drawJog(m) {
+    var list = athletes().filter(function (a) { return !tookAtt || here[a.email]; }), ev = '800 m jog (warmup)';
+    var have = {}; D.times.forEach(function (x) { if (x.event === ev && x.date === date) { have[x.athlete] = x.mark; JOG[x.athlete] = JOG[x.athlete] || x.id; } });
+    el.innerHTML = head('Warmup · ' + m.block) + '<div class="nm" style="font-size:24px">' + esc(m.name) + '</div><div class="dose" style="font-size:18px">' + esc(m.dose) + '</div><div class="muted small" style="margin:4px 0 8px">' + esc(m.cues) + '</div>' + heatBar() +
+      list.map(function (a) { return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:1">' + esc(a.name) + '</b>' + swHtml() + '</div><div class="reps"><input placeholder="time" value="' + esc(have[a.email] || '') + '" data-k="0" inputmode="decimal"></div></div>'; }).join('') +
+      nav(nextLabel()) + '<div style="text-align:center;margin-top:10px"><a href="#" id="qt" class="small">Stop workout</a></div>';
+    el.scrollTop = 0; bindNav(); setTimeout(function () { bindHeat(el); }, 0);
+    $$('[data-a]', el).forEach(function (card) {
+      var em = card.dataset.a, timer = null; bindSw(card);
+      $('[data-k]', card).addEventListener('input', function () {
+        var inp = this; clearTimeout(timer); $('[data-st]', card).textContent = '…';
+        timer = setTimeout(function () {
+          var mark = jogMark(inp.value), old = JOG[em]; if (mark && mark !== inp.value.trim()) inp.value = mark;
+          if (old) { authed('deleteTime', old).catch(function () {}); D.times = D.times.filter(function (x) { return x.id !== old; }); delete JOG[em]; }
+          if (!mark) { $('[data-st]', card).textContent = ''; return; }
+          authed('logTime', { athlete: em, event: ev, mark: mark, timing: 'hand', date: date }).then(function (id) {
+            JOG[em] = id; D.times.push({ id: id, date: date, athlete: em, event: ev, mark: mark, timing: 'hand' }); $('[data-st]', card).textContent = 'Saved ✓';
+          }).catch(function (e) { $('[data-st]', card).textContent = 'Not saved'; fail(e); });
+        }, 700);
+      });
+    });
+  }
   function drawWu(m) {
+    if (/800|jog/i.test(m.name)) return drawJog(m);
     var firstWork = steps.findIndex(function (s) { return !s.wu; });
     el.innerHTML = head('Warmup · ' + m.block) +
       '<div class="nm">' + esc(m.name) + '</div><div class="dose">' + esc(m.dose) + '</div><div class="cue">' + esc(m.cues) + '</div>' +
@@ -629,7 +653,7 @@ function dayMode(ws, withWarmup) {
       '<div class="nm" style="font-size:24px">' + esc(it.name) + '</div><div class="dose" style="font-size:18px">' + it.reps + (isBand(it) ? (it.reps > 1 ? ' sets' : ' set') : (it.reps > 1 ? ' reps' : ' rep')) + (it.target ? ' · ' + esc(it.target) : '') + '</div>' +
       (it.rest ? '<div class="muted small" style="margin-top:4px">Rest: ' + esc(it.rest) + '</div>' : '') +
       '<button class="btn alt wide" id="rst" style="margin:10px 0">Start rest ' + clock(sec * 1000) + '</button>' +
-      (isBand(it) ? '' : '<div class="card" style="padding:8px 10px;margin:0 0 6px;position:sticky;top:0;z-index:2;background:var(--card2)"><div class="muted small" style="margin-bottom:6px">Tap ☐ Heat on each runner, then one Start for all. Stop each runner as they cross, or Stop all.</div><button class="btn wide" id="heat" disabled>Start heat</button></div>') +
+      (isBand(it) ? '' : heatBar()) +
       chosen(w).map(function (a) {
         var vals = String((rs[a.email] || {}).values || '').split(',');
         return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:1">' + esc(a.name) + '</b>' + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') +
@@ -705,26 +729,40 @@ function bindSw(card) {
     box.value = t; box.dispatchEvent(new Event('input')); };
   var ob = b.onclick; b.onclick = function () { ob(); if (card._heatUi) card._heatUi(); };
 }
-/* Heat: check the runners, one Start starts them all at the same instant; Stop all stops everyone still running at once. */
+/* Heats: check runners, tap Start: they run on one clock. Check more runners and Start again for a second group on its own clock.
+   Each group gets its own Stop all; any runner can still be stopped alone. */
+var HEATS = [], HEATN = 0;
+function heatBar() { return '<div class="card" style="padding:8px 10px;margin:0 0 6px;position:sticky;top:0;z-index:2;background:var(--card2)"><div class="muted small" style="margin-bottom:6px">Check ☐ Heat on runners, then Start. Check more and Start again for a second group. Stop each runner as they finish, or Stop all for a group.</div><button class="btn wide" id="heat" disabled>Start</button><div id="heats"></div></div>'; }
 function bindHeat(root) {
-  var hb = $('#heat', root); if (!hb) return;
-  var cards = $$('[data-a]', root).filter(function (c) { return c._swStart; });
-  function running() { return cards.filter(function (c) { return SW[c.dataset.a]; }); }
-  function picked() { return cards.filter(function (c) { var h = $('[data-heat]', c); return h && h.checked; }); }
+  var hb = $('#heat', root), box = $('#heats', root); if (!hb) return;
+  var cards = $$('[data-a]', root).filter(function (c) { return c._swStart; }), byEm = {};
+  cards.forEach(function (c) { byEm[c.dataset.a] = c; });
+  function picked() { return cards.filter(function (c) { var h = $('[data-heat]', c); return h && h.checked && !SW[c.dataset.a]; }); }
+  function live(h) { return h.ems.filter(function (e) { return SW[e] === h.t0 && byEm[e]; }); }
+  function fmt(ms) { var x = Math.floor(ms / 100) / 10; return x >= 60 ? Math.floor(x / 60) + ':' + ('0' + (x % 60).toFixed(1)).slice(-4) : x.toFixed(1); }
+  var iv = null;
   function ui() {
-    var r = running().length, p = picked().length;
-    if (r) { hb.disabled = false; hb.textContent = 'Stop all (' + r + ' running)'; hb.classList.add('red'); }
-    else { hb.classList.remove('red'); hb.disabled = !p; hb.textContent = p ? 'Start heat (' + p + ')' : 'Start heat'; }
+    if (!document.body.contains(hb)) { clearInterval(iv); return; }
+    var p = picked().length; hb.disabled = !p; hb.textContent = p ? 'Start (' + p + ')' : 'Start';
+    HEATS = HEATS.filter(function (h) { return h.ems.some(function (e) { return SW[e] === h.t0; }); });
+    var mine = HEATS.filter(function (h) { return live(h).length; });
+    box.innerHTML = mine.map(function (h) { return '<button class="btn red wide" style="margin-top:6px" data-hs="' + h.n + '">Group ' + h.n + ' · ' + fmt(performance.now() - h.t0) + ' · Stop all (' + live(h).length + ')</button>'; }).join('');
+    $$('[data-hs]', box).forEach(function (b) { b.onclick = function () {
+      var h = HEATS.filter(function (x) { return x.n === Number(b.dataset.hs); })[0]; if (!h) return;
+      var now = performance.now(); live(h).forEach(function (e) { byEm[e]._swStop(now); }); try { navigator.vibrate && navigator.vibrate(120); } catch (e) {} ui();
+    }; });
+    if (mine.length && !iv) iv = setInterval(ui, 200); else if (!mine.length && iv) { clearInterval(iv); iv = null; }
   }
   cards.forEach(function (c) { c._heatUi = ui; var h = $('[data-heat]', c); if (h) h.onchange = ui; });
   hb.onclick = function () {
-    var now = performance.now(), r = running();
-    if (r.length) { r.forEach(function (c) { c._swStop(now); }); picked().forEach(function (c) { $('[data-heat]', c).checked = false; }); try { navigator.vibrate && navigator.vibrate(120); } catch (e) {} }
-    else { picked().forEach(function (c) { c._swStart(now); }); try { navigator.vibrate && navigator.vibrate(60); } catch (e) {} }
-    ui();
+    var now = performance.now(), ps = picked(); if (!ps.length) return;
+    if (!HEATS.length) HEATN = 0; var h = { n: ++HEATN, t0: now, ems: [] };
+    ps.forEach(function (c) { c._swStart(now); h.ems.push(c.dataset.a); $('[data-heat]', c).checked = false; });
+    HEATS.push(h); try { navigator.vibrate && navigator.vibrate(60); } catch (e) {} ui();
   };
   ui();
 }
+function jogMark(v) { v = String(v || '').trim(); if (!v) return ''; var n = Number(v); if (!isNaN(n) && n >= 60) { var m = Math.floor(n / 60), r = (n - m * 60).toFixed(2); return m + ':' + ('0' + r).slice(-5); } return pad2(v); }
 function pad2(v) { v = String(v == null ? '' : v).trim(); return /^(\d+:)?\d+\.\d$/.test(v) ? v + '0' : v; }   // times always show 2 decimals (12.5 -> 12.50)
 function resultsForItem(wid, i) { return D.results.filter(function (r) { return r.workoutId === wid && r.item === i; }); }
 function bindLi(root) { $$('[data-li]', root).forEach(function (el) { el.onclick = function () { var p = el.dataset.li.split('|'); itemSheet(workoutById(p[0]), Number(p[1])); }; }); }
@@ -737,7 +775,7 @@ function itemSheet(w, i, showAll) {
   var rs = {}; resultsForItem(w.id, i).forEach(function (r) { rs[r.athlete] = r; });
   var h = '<div class="muted small">' + (it.target ? 'Target ' + esc(it.target) : '') + (it.rest ? (it.target ? ' · ' : '') + 'Rest ' + esc(it.rest) : '') + '</div>' +
     '<div class="muted small" style="margin:4px 0 8px">' + (anyHere ? (showAll ? 'Everyone in the group' : list.length + ' here today') + ' · <a href="#" id="tg">' + (showAll ? 'Only who\'s here' : 'Show everyone') + '</a>' : 'Attendance isn\'t taken yet, so everyone is listed.') + '</div>' +
-    (isBand(it) ? '' : '<div class="card" style="padding:8px 10px;margin:0 0 6px;position:sticky;top:0;z-index:2;background:var(--card2)"><div class="muted small" style="margin-bottom:6px">Tap ☐ Heat on each runner, then one Start for all. Stop each runner as they cross, or Stop all.</div><button class="btn wide" id="heat" disabled>Start heat</button></div>') +
+    (isBand(it) ? '' : heatBar()) +
     list.map(function (a) {
       var vals = String((rs[a.email] || {}).values || '').split(',');
       return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;align-items:flex-start;gap:8px"><b style="flex:1;font-size:15px">' + esc(a.name) + '</b>' + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') +
