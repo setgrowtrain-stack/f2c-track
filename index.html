@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.3.6';
+var BUILD='1.3.7';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = 'today', SAVING = 0;
@@ -303,14 +303,16 @@ function rToday() {
   var nu = $('#newUpd'); if (nu) nu.onclick = updateForm;
   bindLi($('#main'));
   var gw = $('#goW'); if (gw) gw.onclick = function () { TAB = 'workouts'; render(); scrollTo(0, 0); };
-  $$('[data-ov]').forEach(function (r) { r.onclick = function () { openWorkout(r.dataset.ov); }; });
+  $$('[data-ov]').forEach(function (r) { r.onclick = function () { workoutMode(workoutById(r.dataset.ov)); }; });
   var tb = $('#ttBtn'); if (tb) tb.onclick = timeTrial;
   var nw = $('#newW'); if (nw) nw.onclick = function (e) { e.preventDefault(); workoutEditor({ date: localDay() }); };
 }
 function bindCommon() {
   $$('[data-go]').forEach(function (el) { el.onclick = function () { TAB = el.dataset.go; render(); window.scrollTo(0, 0); }; });
   $$('[data-wm]').forEach(function (el) { el.onclick = function () { warmupMode(el.dataset.wm); }; });
-  $$('[data-w]').forEach(function (el) { el.onclick = function () { openWorkout(el.dataset.w, el.dataset.a); }; });
+  // coach: tapping a part of today's workout goes straight into that part; Details opens the overview, results and edit
+  $$('[data-w]').forEach(function (el) { el.onclick = function () { var w = workoutById(el.dataset.w); if (isCoach() && !el.dataset.a && w && w.date === localDay()) workoutMode(w); else openWorkout(el.dataset.w, el.dataset.a); }; });
+  $$('[data-wd]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); openWorkout(b.dataset.wd); }; });
 }
 function wRow(w, email) {
   var st = '', dot = '';
@@ -323,7 +325,7 @@ function wRow(w, email) {
     var logged = who.filter(function (a) { return resultsFor(w.id, a.email).some(function (r) { return r.done; }); }).length;
     st = w.items.length + ' parts · ' + logged + ' of ' + who.length + ' logged';
   }
-  return '<div class="pirow" data-w="' + esc(w.id) + '"' + (email ? ' data-a="' + esc(email) + '"' : '') + '><span class="ic">📋</span><div class="tx"><div class="t">' + esc(w.title) + ' <span class="tag blue">' + esc(w.group) + '</span></div><div class="s">' + esc(st) + '</div></div>' + dot + '<span class="chev">›</span></div>';
+  return '<div class="pirow" data-w="' + esc(w.id) + '"' + (email ? ' data-a="' + esc(email) + '"' : '') + '><span class="ic">📋</span><div class="tx"><div class="t">' + esc(w.title) + ' <span class="tag blue">' + esc(w.group) + '</span></div><div class="s">' + esc(st) + '</div></div>' + dot + (email ? '' : '<button class="btn alt sm" data-wd="' + esc(w.id) + '" style="padding:6px 10px">Details</button>') + '<span class="chev">›</span></div>';
 }
 
 /* ---------------------------------------------------- readiness check */
