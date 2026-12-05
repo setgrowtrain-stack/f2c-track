@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.2.4';
+var BUILD='1.2.5';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = 'today', SAVING = 0;
@@ -542,7 +542,7 @@ function workoutMode(w) {
       '<button class="btn alt wide" id="rst" style="margin:10px 0">Start rest ' + clock(sec * 1000) + '</button>' +
       chosen().map(function (a) {
         var vals = String((rs[a.email] || {}).values || '').split(',');
-        return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px"><b style="flex:1">' + esc(a.name) + '</b><span class="muted small" data-st></span></div>' +
+        return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:1">' + esc(a.name) + '</b>' + swHtml() + '</div>' +
           '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input placeholder="#' + (k + 1) + '" value="' + esc(pad2(vals[k])) + '" data-k="' + k + '" inputmode="decimal">'; }).join('') + '</div></div>';
       }).join('') +
       '<div class="row2" style="margin-top:12px"><button class="btn alt" id="bk">Back</button><button class="btn" id="nx">' + (i === w.items.length - 1 ? 'Finish' : 'Next drill') + '</button></div>' +
@@ -554,7 +554,7 @@ function workoutMode(w) {
     $('#who2', el).onclick = function (e) { e.preventDefault(); drawPick(); };
     $('#qt', el).onclick = function (e) { e.preventDefault(); close(); };
     $$('[data-a]', el).forEach(function (card) {
-      var em = card.dataset.a, timer = null;
+      var em = card.dataset.a, timer = null; bindSw(card);
       $$('[data-k]', card).forEach(function (x) { x.addEventListener('input', function () {
         clearTimeout(timer); $('[data-st]', card).textContent = '…';
         timer = setTimeout(function () {
@@ -576,6 +576,24 @@ function liRow(w, i) {
   var it = w.items[i], n = resultsForItem(w.id, i).filter(function (r) { return String(r.values).replace(/,/g, ''); }).length;
   return '<div class="pirow" data-li="' + esc(w.id) + '|' + i + '"><span class="ic">⏱</span><div class="tx"><div class="t">' + esc(it.name) + ' <span class="muted small">× ' + it.reps + '</span></div><div class="s">' + (n ? (n === 1 ? '1 athlete has times' : n + ' athletes have times') : 'Tap to put in times') + (it.rest ? ' · rest ' + esc(it.rest) : '') + '</div></div><span class="chev">›</span></div>';
 }
+/* Stopwatch on each athlete's card: Start, then Stop drops the time (hundredths, rounded up as hand timing is) into their next empty rep box and saves it. */
+var SW = {};
+function swHtml() { return '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="muted small" data-st></span><div style="display:flex;gap:6px"><button class="btn alt sm" data-swx style="display:none;padding:6px 10px">✕</button><button class="btn sm" data-sw style="min-width:104px;font-variant-numeric:tabular-nums">Start</button></div></div>'; }
+function bindSw(card) {
+  var b = $('[data-sw]', card), x = $('[data-swx]', card), em = card.dataset.a, raf = null;
+  if (!b) return;
+  function fmt(ms) { var s = Math.ceil(ms / 10) / 100; return s.toFixed(2); }
+  function tick() { if (!SW[em]) return; b.textContent = 'Stop ' + fmt(performance.now() - SW[em]); raf = requestAnimationFrame(tick); }
+  function idle() { b.textContent = 'Start'; b.classList.remove('red'); x.style.display = 'none'; cancelAnimationFrame(raf); }
+  if (SW[em]) { b.classList.add('red'); x.style.display = ''; tick(); }
+  b.onclick = function () {
+    if (!SW[em]) { SW[em] = performance.now(); b.classList.add('red'); x.style.display = ''; tick(); try { navigator.vibrate && navigator.vibrate(40); } catch (e) {} return; }
+    var t = fmt(performance.now() - SW[em]); delete SW[em]; idle();
+    var boxes = $$('[data-k]', card), box = boxes.filter(function (y) { return !y.value.trim(); })[0] || boxes[boxes.length - 1];
+    box.value = t; box.dispatchEvent(new Event('input')); try { navigator.vibrate && navigator.vibrate(80); } catch (e) {}
+  };
+  x.onclick = function () { delete SW[em]; idle(); };
+}
 function pad2(v) { v = String(v == null ? '' : v).trim(); return /^(\d+:)?\d+\.\d$/.test(v) ? v + '0' : v; }   // times always show 2 decimals (12.5 -> 12.50)
 function resultsForItem(wid, i) { return D.results.filter(function (r) { return r.workoutId === wid && r.item === i; }); }
 function bindLi(root) { $$('[data-li]', root).forEach(function (el) { el.onclick = function () { var p = el.dataset.li.split('|'); itemSheet(workoutById(p[0]), Number(p[1])); }; }); }
@@ -590,13 +608,13 @@ function itemSheet(w, i, showAll) {
     '<div class="muted small" style="margin:4px 0 8px">' + (anyHere ? (showAll ? 'Everyone in the group' : list.length + ' here today') + ' · <a href="#" id="tg">' + (showAll ? 'Only who\'s here' : 'Show everyone') + '</a>' : 'Attendance isn\'t taken yet, so everyone is listed.') + '</div>' +
     list.map(function (a) {
       var vals = String((rs[a.email] || {}).values || '').split(',');
-      return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:15px">' + esc(a.name) + '</b><span class="muted small" data-st></span></div>' +
+      return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;align-items:flex-start;gap:8px"><b style="flex:1;font-size:15px">' + esc(a.name) + '</b>' + swHtml() + '</div>' +
         '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input placeholder="#' + (k + 1) + '" value="' + esc(pad2(vals[k])) + '" data-k="' + k + '" inputmode="decimal">'; }).join('') + '</div></div>';
     }).join('') + (list.length ? '<p class="muted small">Type each rep\'s time (like 7.8). It saves as you go.</p>' : '<div class="card muted">Nobody to show.</div>');
   openSheet(it.name, h, function (bd) {
     var tg = $('#tg', bd); if (tg) tg.onclick = function (e) { e.preventDefault(); itemSheet(w, i, !showAll); };
     $$('[data-a]', bd).forEach(function (card) {
-      var em = card.dataset.a, timer = null;
+      var em = card.dataset.a, timer = null; bindSw(card);
       $$('[data-k]', card).forEach(function (x) { x.addEventListener('input', function () {
         clearTimeout(timer); $('[data-st]', card).textContent = '…';
         timer = setTimeout(function () {
