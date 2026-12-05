@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.2.9';
+var BUILD='1.3.0';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = 'today', SAVING = 0;
@@ -653,6 +653,7 @@ function itemSheet(w, i, showAll) {
   var rs = {}; resultsForItem(w.id, i).forEach(function (r) { rs[r.athlete] = r; });
   var h = '<div class="muted small">' + (it.target ? 'Target ' + esc(it.target) : '') + (it.rest ? (it.target ? ' · ' : '') + 'Rest ' + esc(it.rest) : '') + '</div>' +
     '<div class="muted small" style="margin:4px 0 8px">' + (anyHere ? (showAll ? 'Everyone in the group' : list.length + ' here today') + ' · <a href="#" id="tg">' + (showAll ? 'Only who\'s here' : 'Show everyone') + '</a>' : 'Attendance isn\'t taken yet, so everyone is listed.') + '</div>' +
+    (isBand(it) ? '' : '<div class="card" style="padding:8px 10px;margin:0 0 6px;position:sticky;top:0;z-index:2;background:var(--card2)"><div class="muted small" style="margin-bottom:6px">Tap ☐ Heat on each runner, then one Start for all. Stop each runner as they cross, or Stop all.</div><button class="btn wide" id="heat" disabled>Start heat</button></div>') +
     list.map(function (a) {
       var vals = String((rs[a.email] || {}).values || '').split(',');
       return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;align-items:flex-start;gap:8px"><b style="flex:1;font-size:15px">' + esc(a.name) + '</b>' + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') +
@@ -675,6 +676,7 @@ function itemSheet(w, i, showAll) {
         }, 700);
       }); });
     });
+    bindHeat(bd);
   });
   var obs = setInterval(function () { if (!$('#sheet')) { clearInterval(obs); render(); } }, 400);
 }
