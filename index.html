@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.3.7';
+var BUILD='1.3.8';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = 'today', SAVING = 0;
@@ -288,6 +288,7 @@ function rToday() {
     h += '<div class="pilist">' +
       '<div class="pirow" id="attBtn"><span class="ic">✅</span><div class="tx"><div class="t">Take attendance</div><div class="s">' + (attToday ? attToday + ' of ' + ath.length + ' here today' : 'Not taken yet today') + '</div></div><span class="chev">›</span></div>' +
       '<div class="pirow" id="rdyList"><span class="ic">🩺</span><div class="tx"><div class="t">Daily check</div><div class="s">' + checked + ' of ' + ath.length + ' checked in' + (pains.length ? ' · ' + pains.length + ' pain flag' + (pains.length > 1 ? 's' : '') : '') + '</div></div>' + (pains.length ? '<span class="dot r"></span>' : '') + '<span class="chev">›</span></div>' +
+      '<div class="pirow" id="painBtn"><span class="ic">🩹</span><div class="tx"><div class="t">Pain, injury or note</div><div class="s">' + (function () { var n = athletes().filter(function (a) { return recentFlags(a.email).length; }).length; return n ? n + ' athlete' + (n > 1 ? 's' : '') + ' flagged in the last 2 weeks' : 'Log it for any athlete'; })() + '</div></div><span class="chev">›</span></div>' +
       '<div class="pirow" id="ttBtn"><span class="ic">⏱</span><div class="tx"><div class="t">Time trial</div><div class="s">Lanes, Go button, rest countdown</div></div><span class="chev">›</span></div>' +
       '<div class="pirow" id="newUpd"><span class="ic">📣</span><div class="tx"><div class="t">Post an update</div><div class="s">Athletes and parents see it in the app</div></div><span class="chev">›</span></div></div>';
     var tw = D.workouts.filter(function (w) { return w.date === t; });
@@ -300,6 +301,7 @@ function rToday() {
   var r = $('#rdy'); if (r) r.onclick = readinessSheet;
   var a = $('#attBtn'); if (a) a.onclick = function () { attendanceSheet(localDay()); };
   var rl = $('#rdyList'); if (rl) rl.onclick = readinessList;
+  var pb = $('#painBtn'); if (pb) pb.onclick = painPicker;
   var nu = $('#newUpd'); if (nu) nu.onclick = updateForm;
   bindLi($('#main'));
   var gw = $('#goW'); if (gw) gw.onclick = function () { TAB = 'workouts'; render(); scrollTo(0, 0); };
@@ -612,7 +614,7 @@ function dayMode(ws, withWarmup) {
     var list = athletes().filter(function (a) { return !tookAtt || here[a.email]; }), ev = '800 m jog (warmup)';
     var have = {}; D.times.forEach(function (x) { if (x.event === ev && x.date === date) { have[x.athlete] = x.mark; JOG[x.athlete] = JOG[x.athlete] || x.id; } });
     el.innerHTML = head('Warmup · ' + m.block) + '<div class="nm" style="font-size:24px">' + esc(m.name) + '</div><div class="dose" style="font-size:18px">' + esc(m.dose) + '</div><div class="muted small" style="margin:4px 0 8px">' + esc(m.cues) + '</div>' + heatBar() + allDoneBtn(true) +
-      list.map(function (a) { return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:1">' + esc(a.name) + '</b>' + swHtml() + '</div><div class="reps"><input placeholder="time" value="' + esc(have[a.email] || '') + '" data-k="0" inputmode="decimal"></div></div>'; }).join('') +
+      list.map(function (a) { return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start">' + nameBlock(a) + swHtml() + '</div><div class="reps"><input placeholder="time" value="' + esc(have[a.email] || '') + '" data-k="0" inputmode="decimal"></div></div>'; }).join('') +
       nav(nextLabel()) + '<div style="text-align:center;margin-top:10px"><a href="#" id="qt" class="small">Stop workout</a></div>';
     el.scrollTop = 0; bindNav(); setTimeout(function () { bindHeat(el); }, 0); bindAllDone(el, true);
     $$('[data-a]', el).forEach(function (card) {
@@ -658,7 +660,7 @@ function dayMode(ws, withWarmup) {
       (isBand(it) ? '' : heatBar()) + allDoneBtn() +
       chosen(w).map(function (a) {
         var vals = String((rs[a.email] || {}).values || '').split(',');
-        return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:1">' + esc(a.name) + '</b>' + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') +
+        return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start">' + nameBlock(a) + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') +
           '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, q) { return '<input placeholder="' + (isBand(it) ? 'Set ' + (q + 1) : '#' + (q + 1)) + '" value="' + esc(isBand(it) ? (vals[q] || '') : pad2(vals[q])) + '" data-k="' + q + '" inputmode="' + (isBand(it) ? 'numeric' : 'decimal') + '">'; }).join('') + '</div>' + doneHtml((rs[a.email] || {}).done) + '</div>';
       }).join('') + nav(nextLabel()) +
       '<div style="text-align:center;margin-top:10px"><a href="#" id="who2" class="small">Change who\'s in this part</a> · <a href="#" id="qt" class="small">Stop workout</a></div>';
@@ -765,6 +767,58 @@ function bindHeat(root) {
   ui();
 }
 function jogMark(v) { v = String(v || '').trim(); if (!v) return ''; var n = Number(v); if (!isNaN(n) && n >= 60) { var m = Math.floor(n / 60), r = (n - m * 60).toFixed(2); return m + ':' + ('0' + r).slice(-5); } return pad2(v); }
+/* Pain, injury and health notes. Coaches log them for any athlete (most athletes don't sign in yet). Saved as dated lines at the top of the
+   athlete's Notes on the Team tab; anything from the last 14 days shows as a red flag on that athlete's card during workouts. */
+var NOTE_KINDS = ['Pain', 'Injury', 'Sick', 'Note'];
+function healthLines(em) { var p = person(em); return String(p && p.notes || '').split('\n').filter(function (l) { return /^\d{4}-\d{2}-\d{2} · /.test(l); }); }
+function recentFlags(em) { var since = addDays(localDay(), -14); return healthLines(em).filter(function (l) { return l.slice(0, 10) >= since && / · (Pain|Injury|Sick) · /.test(l); }); }
+function nameBlock(a, big) {
+  var f = recentFlags(a.email)[0];
+  return '<div style="flex:1;min-width:0"><b' + (big ? ' style="font-size:15px"' : '') + '>' + esc(a.name) + '</b>' +
+    (f ? '<div class="small" style="color:var(--red);margin-top:2px">⚠ ' + esc(niceDay(f.slice(0, 10)) + ': ' + f.slice(13).replace(/ · /g, ', ')) + '</div>' : '') +
+    '<div><a href="#" class="small" data-pn="' + esc(a.email) + '">+ pain or note</a></div></div>';
+}
+function painSheet(em, after) {
+  var p = person(em); if (!p) return;
+  var kind = 'Pain', bg = document.createElement('div'); bg.className = 'sheetbg'; bg.style.zIndex = 40;
+  var hist = healthLines(em).slice(0, 5);
+  bg.innerHTML = '<div class="sheet"><div class="hd"><b>' + esc(p.name) + '</b><button aria-label="Close">✕</button></div><div class="bd">' +
+    '<div class="seg" id="pk">' + NOTE_KINDS.map(function (k) { return '<button data-v="' + k + '"' + (k === kind ? ' class="on"' : '') + '>' + k + '</button>'; }).join('') + '</div>' +
+    '<label>Where (body part)</label><input id="pw" placeholder="Example: left hamstring">' +
+    '<label>What happened / what we did</label><textarea id="pt" placeholder="Example: tight on the 2nd build-up, iced 15 min, sat out the 200"></textarea>' +
+    '<label class="chk" style="margin-top:8px"><input type="checkbox" id="ps"> Done running for today</label>' +
+    '<div style="margin-top:12px"><button class="btn wide" id="pv">Save</button></div>' +
+    (hist.length ? '<h3>Earlier</h3>' + hist.map(function (l) { return '<div class="small muted" style="margin:3px 0">' + esc(l) + '</div>'; }).join('') : '') +
+    '<p class="muted small">Saved in their notes on the Team tab. Pain and injuries show on their card for 2 weeks.</p></div></div>';
+  function shut() { bg.remove(); }
+  bg.addEventListener('click', function (e) { if (e.target === bg) shut(); });
+  $('.hd button', bg).onclick = shut;
+  $$('#pk button', bg).forEach(function (b) { b.onclick = function () { $$('#pk button', bg).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); kind = b.dataset.v; }; });
+  document.body.appendChild(bg);
+  $('#pv', bg).onclick = function () {
+    var w = $('#pw', bg).value.trim().replace(/·/g, '-'), t = $('#pt', bg).value.trim().replace(/\n/g, ' ').replace(/·/g, '-');
+    if (!w && !t) return toast('Add where or what happened.');
+    var line = localDay() + ' · ' + kind + (w ? ' · ' + w : '') + (t ? ' · ' + t : '') + ($('#ps', bg).checked ? ' · done running today' : '') + ' (' + first(D.me.name) + ')';
+    var notes = line + (p.notes ? '\n' + p.notes : ''), b = this; b.disabled = true;
+    authed('updatePerson', em, { notes: notes }).then(function () {
+      p.notes = notes; try { localStorage.setItem('f2ct-d', JSON.stringify({ t: TOKEN.slice(0, 12), d: D })); } catch (e) {}
+      shut(); toast('Saved.'); if (after) after();
+    }).catch(function (e) { fail(e); b.disabled = false; });
+  };
+}
+function painPicker() {
+  var t = localDay(), here = {}; D.attendance.forEach(function (a) { if (a.date === t && a.present) here[a.athlete] = 1; });
+  var list = athletes().slice().sort(function (x, y) { return (here[y.email] ? 1 : 0) - (here[x.email] ? 1 : 0) || x.name.localeCompare(y.name); });
+  openSheet('Pain, injury or note', '<p class="muted small" style="margin-top:0">Pick the athlete.' + (Object.keys(here).length ? ' Who\'s here today is listed first.' : '') + '</p><div class="pilist">' +
+    list.map(function (a) { var f = recentFlags(a.email)[0]; return '<div class="pirow" data-pp="' + esc(a.email) + '"><span class="ic">' + (f ? '⚠' : '🩹') + '</span><div class="tx"><div class="t">' + esc(a.name) + (here[a.email] ? ' <span class="muted small">here</span>' : '') + '</div>' + (f ? '<div class="s" style="color:var(--red)">' + esc(f.slice(13)) + '</div>' : '') + '</div><span class="chev">›</span></div>'; }).join('') + '</div>',
+    function (bd) { $$('[data-pp]', bd).forEach(function (r) { r.onclick = function () { painSheet(r.dataset.pp, function () { closeSheet(); render(); }); }; }); });
+}
+document.addEventListener('click', function (e) {
+  var a = e.target.closest && e.target.closest('[data-pn]'); if (!a) return;
+  e.preventDefault(); e.stopPropagation();
+  var card = a.closest('[data-a]');
+  painSheet(a.dataset.pn, function () { var nb = card && card.querySelector('[data-pn]'); if (nb) { var holder = nb.parentNode.parentNode, ap = person(a.dataset.pn); holder.outerHTML = nameBlock(ap, holder.querySelector('b').style.fontSize === '15px'); } });
+}, true);
 /* Done without a time: each card has a Done check; one button marks everyone done. Typing every rep also marks it done. */
 function doneHtml(on) { return '<label class="small" style="display:inline-flex;align-items:center;gap:6px;margin-top:6px"><input type="checkbox" data-dn style="width:22px;height:22px;accent-color:var(--green)"' + (on ? ' checked' : '') + '> Done</label>'; }
 function isDone(card, vals, it) { var c = $('[data-dn]', card), full = vals.filter(String).length === it.reps; if (full && c) c.checked = true; return full || !!(c && c.checked); }
@@ -788,7 +842,7 @@ function itemSheet(w, i, showAll) {
     (isBand(it) ? '' : heatBar()) + allDoneBtn() +
     list.map(function (a) {
       var vals = String((rs[a.email] || {}).values || '').split(',');
-      return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;align-items:flex-start;gap:8px"><b style="flex:1;font-size:15px">' + esc(a.name) + '</b>' + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') +
+      return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;align-items:flex-start;gap:8px">' + nameBlock(a, true) + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') +
         '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input placeholder="' + (isBand(it) ? 'Set ' + (k + 1) : '#' + (k + 1)) + '" value="' + esc(isBand(it) ? (vals[k] || '') : pad2(vals[k])) + '" data-k="' + k + '" inputmode="' + (isBand(it) ? 'numeric' : 'decimal') + '">'; }).join('') + '</div>' + doneHtml((rs[a.email] || {}).done) + '</div>';
     }).join('') + (list.length ? '<p class="muted small">Type each rep\'s time (like 7.8). It saves as you go.</p>' : '<div class="card muted">Nobody to show.</div>');
   openSheet(it.name, h, function (bd) {
