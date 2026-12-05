@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.2.5';
+var BUILD='1.2.6';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = 'today', SAVING = 0;
@@ -542,8 +542,8 @@ function workoutMode(w) {
       '<button class="btn alt wide" id="rst" style="margin:10px 0">Start rest ' + clock(sec * 1000) + '</button>' +
       chosen().map(function (a) {
         var vals = String((rs[a.email] || {}).values || '').split(',');
-        return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:1">' + esc(a.name) + '</b>' + swHtml() + '</div>' +
-          '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input placeholder="#' + (k + 1) + '" value="' + esc(pad2(vals[k])) + '" data-k="' + k + '" inputmode="decimal">'; }).join('') + '</div></div>';
+        return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:1">' + esc(a.name) + '</b>' + (isBand(it) ? bandHtml(a.email, (rs[a.email] || {}).note) : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') +
+          '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input placeholder="' + (isBand(it) ? 'Set ' + (k + 1) + ' reps' : '#' + (k + 1)) + '" value="' + esc(isBand(it) ? (vals[k] || '') : pad2(vals[k])) + '" data-k="' + k + '" inputmode="' + (isBand(it) ? 'numeric' : 'decimal') + '">'; }).join('') + '</div></div>';
       }).join('') +
       '<div class="row2" style="margin-top:12px"><button class="btn alt" id="bk">Back</button><button class="btn" id="nx">' + (i === w.items.length - 1 ? 'Finish' : 'Next drill') + '</button></div>' +
       '<div style="text-align:center;margin-top:10px"><a href="#" id="who2" class="small">Change who\'s working out</a> · <a href="#" id="qt" class="small">Stop workout</a></div>';
@@ -554,12 +554,12 @@ function workoutMode(w) {
     $('#who2', el).onclick = function (e) { e.preventDefault(); drawPick(); };
     $('#qt', el).onclick = function (e) { e.preventDefault(); close(); };
     $$('[data-a]', el).forEach(function (card) {
-      var em = card.dataset.a, timer = null; bindSw(card);
+      var em = card.dataset.a, timer = null; bindSw(card); bindBand(card, function () { var f = $('[data-k]', card); if (f) f.dispatchEvent(new Event('input')); });
       $$('[data-k]', card).forEach(function (x) { x.addEventListener('input', function () {
         clearTimeout(timer); $('[data-st]', card).textContent = '…';
         timer = setTimeout(function () {
-          var vals = $$('[data-k]', card).map(function (y) { return pad2(y.value); });
-          var old = rs[em] || {}, rec = { workoutId: w.id, athlete: em, item: i, values: vals.join(','), done: vals.filter(String).length === it.reps, note: old.note || '' }, ii = i;
+          var vals = $$('[data-k]', card).map(function (y) { return isBand(it) ? y.value.trim() : pad2(y.value); });
+          var old = rs[em] || {}, rec = { workoutId: w.id, athlete: em, item: i, values: vals.join(','), done: vals.filter(String).length === it.reps, note: card.dataset.band ? 'Band: ' + card.dataset.band : (old.note || '') }, ii = i;
           authed('logResult', rec).then(function () {
             D.results = D.results.filter(function (r) { return !(r.workoutId === w.id && r.athlete === em && r.item === ii); }).concat([rec]); rs[em] = rec;
             try { localStorage.setItem('f2ct-d', JSON.stringify({ t: TOKEN.slice(0, 12), d: D })); } catch (e) {}
@@ -575,6 +575,24 @@ function workoutMode(w) {
 function liRow(w, i) {
   var it = w.items[i], n = resultsForItem(w.id, i).filter(function (r) { return String(r.values).replace(/,/g, ''); }).length;
   return '<div class="pirow" data-li="' + esc(w.id) + '|' + i + '"><span class="ic">⏱</span><div class="tx"><div class="t">' + esc(it.name) + ' <span class="muted small">× ' + it.reps + '</span></div><div class="s">' + (n ? (n === 1 ? '1 athlete has times' : n + ' athletes have times') : 'Tap to put in times') + (it.rest ? ' · rest ' + esc(it.rest) : '') + '</div></div><span class="chev">›</span></div>';
+}
+/* Band drills (any drill with "band" in its name): pick each athlete's band, boxes are reps per set. The band is saved in the result note and remembered for next time. */
+var BANDS = [['Pink', 'Light', '25–35 lb', '#f2a0b8'], ['Purple', 'Medium', '40–50 lb', '#9b5bd6'], ['Green', 'Heavy', '50–60 lb', '#7fd8b4'], ['Black', 'Extra Heavy', '60–70 lb', '#111']];
+function isBand(it) { return /band/i.test(it && it.name || ''); }
+function lastBand(em, note) {
+  var m = String(note || '').match(/Band: (\w+)/); if (m) return m[1];
+  var r = D.results.filter(function (x) { return x.athlete === em && /Band: \w+/.test(x.note || ''); }).pop();
+  return r ? r.note.match(/Band: (\w+)/)[1] : '';
+}
+function bandHtml(em, note) { return '<span class="muted small" data-st></span>'; }
+function bandRow(em, note) {
+  var cur = lastBand(em, note);
+  return '<div class="seg" data-bands style="margin:6px 0 2px">' + BANDS.map(function (b) { return '<button data-band="' + b[0] + '"' + (cur === b[0] ? ' class="on"' : '') + ' style="padding:6px 4px;font-size:12px;line-height:1.15"><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:' + b[3] + ';border:1px solid #fff5;margin-right:4px"></span>' + b[0] + '<br><span class="muted" style="font-size:10px">' + b[1] + '</span></button>'; }).join('') + '</div>';
+}
+function bindBand(card, save) {
+  var row = $('[data-bands]', card); if (!row) return;
+  var on = $('[data-band].on', row); if (on) card.dataset.band = on.dataset.band;
+  $$('[data-band]', row).forEach(function (b) { b.onclick = function () { $$('[data-band]', row).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); card.dataset.band = b.dataset.band; save(); }; });
 }
 /* Stopwatch on each athlete's card: Start, then Stop drops the time (hundredths, rounded up as hand timing is) into their next empty rep box and saves it. */
 var SW = {};
@@ -608,18 +626,18 @@ function itemSheet(w, i, showAll) {
     '<div class="muted small" style="margin:4px 0 8px">' + (anyHere ? (showAll ? 'Everyone in the group' : list.length + ' here today') + ' · <a href="#" id="tg">' + (showAll ? 'Only who\'s here' : 'Show everyone') + '</a>' : 'Attendance isn\'t taken yet, so everyone is listed.') + '</div>' +
     list.map(function (a) {
       var vals = String((rs[a.email] || {}).values || '').split(',');
-      return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;align-items:flex-start;gap:8px"><b style="flex:1;font-size:15px">' + esc(a.name) + '</b>' + swHtml() + '</div>' +
-        '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input placeholder="#' + (k + 1) + '" value="' + esc(pad2(vals[k])) + '" data-k="' + k + '" inputmode="decimal">'; }).join('') + '</div></div>';
+      return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;align-items:flex-start;gap:8px"><b style="flex:1;font-size:15px">' + esc(a.name) + '</b>' + (isBand(it) ? bandHtml(a.email, (rs[a.email] || {}).note) : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') +
+        '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input placeholder="' + (isBand(it) ? 'Set ' + (k + 1) + ' reps' : '#' + (k + 1)) + '" value="' + esc(isBand(it) ? (vals[k] || '') : pad2(vals[k])) + '" data-k="' + k + '" inputmode="' + (isBand(it) ? 'numeric' : 'decimal') + '">'; }).join('') + '</div></div>';
     }).join('') + (list.length ? '<p class="muted small">Type each rep\'s time (like 7.8). It saves as you go.</p>' : '<div class="card muted">Nobody to show.</div>');
   openSheet(it.name, h, function (bd) {
     var tg = $('#tg', bd); if (tg) tg.onclick = function (e) { e.preventDefault(); itemSheet(w, i, !showAll); };
     $$('[data-a]', bd).forEach(function (card) {
-      var em = card.dataset.a, timer = null; bindSw(card);
+      var em = card.dataset.a, timer = null; bindSw(card); bindBand(card, function () { var f = $('[data-k]', card); if (f) f.dispatchEvent(new Event('input')); });
       $$('[data-k]', card).forEach(function (x) { x.addEventListener('input', function () {
         clearTimeout(timer); $('[data-st]', card).textContent = '…';
         timer = setTimeout(function () {
-          var vals = $$('[data-k]', card).map(function (y) { return pad2(y.value); });
-          var old = rs[em] || {}, rec = { workoutId: w.id, athlete: em, item: i, values: vals.join(','), done: vals.filter(String).length === it.reps, note: old.note || '' };
+          var vals = $$('[data-k]', card).map(function (y) { return isBand(it) ? y.value.trim() : pad2(y.value); });
+          var old = rs[em] || {}, rec = { workoutId: w.id, athlete: em, item: i, values: vals.join(','), done: vals.filter(String).length === it.reps, note: card.dataset.band ? 'Band: ' + card.dataset.band : (old.note || '') };
           authed('logResult', rec).then(function () {
             D.results = D.results.filter(function (r) { return !(r.workoutId === w.id && r.athlete === em && r.item === i); }).concat([rec]); rs[em] = rec;
             try { localStorage.setItem('f2ct-d', JSON.stringify({ t: TOKEN.slice(0, 12), d: D })); } catch (e) {}
