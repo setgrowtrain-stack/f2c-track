@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.2.6';
+var BUILD='1.2.7';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = 'today', SAVING = 0;
@@ -537,13 +537,13 @@ function workoutMode(w) {
     var sec = restSecs(it.rest);
     el.innerHTML = '<div class="top"><span>' + esc(w.title) + '</span><span>' + (i + 1) + ' of ' + w.items.length + ' · <span class="wclk"></span></span></div>' +
       '<div class="bar" style="margin-bottom:10px"><i style="width:' + ((i + 1) / w.items.length * 100) + '%"></i></div>' +
-      '<div class="nm" style="font-size:24px">' + esc(it.name) + '</div><div class="dose" style="font-size:18px">' + it.reps + (it.reps > 1 ? ' reps' : ' rep') + (it.target ? ' · ' + esc(it.target) : '') + '</div>' +
+      '<div class="nm" style="font-size:24px">' + esc(it.name) + '</div><div class="dose" style="font-size:18px">' + it.reps + (isBand(it) ? (it.reps > 1 ? ' sets' : ' set') : (it.reps > 1 ? ' reps' : ' rep')) + (it.target ? ' · ' + esc(it.target) : '') + '</div>' +
       (it.rest ? '<div class="muted small" style="margin-top:4px">Rest: ' + esc(it.rest) + '</div>' : '') +
       '<button class="btn alt wide" id="rst" style="margin:10px 0">Start rest ' + clock(sec * 1000) + '</button>' +
       chosen().map(function (a) {
         var vals = String((rs[a.email] || {}).values || '').split(',');
-        return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:1">' + esc(a.name) + '</b>' + (isBand(it) ? bandHtml(a.email, (rs[a.email] || {}).note) : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') +
-          '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input placeholder="' + (isBand(it) ? 'Set ' + (k + 1) + ' reps' : '#' + (k + 1)) + '" value="' + esc(isBand(it) ? (vals[k] || '') : pad2(vals[k])) + '" data-k="' + k + '" inputmode="' + (isBand(it) ? 'numeric' : 'decimal') + '">'; }).join('') + '</div></div>';
+        return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:1">' + esc(a.name) + '</b>' + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') +
+          '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input placeholder="' + (isBand(it) ? 'Set ' + (k + 1) : '#' + (k + 1)) + '" value="' + esc(isBand(it) ? (vals[k] || '') : pad2(vals[k])) + '" data-k="' + k + '" inputmode="' + (isBand(it) ? 'numeric' : 'decimal') + '">'; }).join('') + '</div></div>';
       }).join('') +
       '<div class="row2" style="margin-top:12px"><button class="btn alt" id="bk">Back</button><button class="btn" id="nx">' + (i === w.items.length - 1 ? 'Finish' : 'Next drill') + '</button></div>' +
       '<div style="text-align:center;margin-top:10px"><a href="#" id="who2" class="small">Change who\'s working out</a> · <a href="#" id="qt" class="small">Stop workout</a></div>';
@@ -626,8 +626,8 @@ function itemSheet(w, i, showAll) {
     '<div class="muted small" style="margin:4px 0 8px">' + (anyHere ? (showAll ? 'Everyone in the group' : list.length + ' here today') + ' · <a href="#" id="tg">' + (showAll ? 'Only who\'s here' : 'Show everyone') + '</a>' : 'Attendance isn\'t taken yet, so everyone is listed.') + '</div>' +
     list.map(function (a) {
       var vals = String((rs[a.email] || {}).values || '').split(',');
-      return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;align-items:flex-start;gap:8px"><b style="flex:1;font-size:15px">' + esc(a.name) + '</b>' + (isBand(it) ? bandHtml(a.email, (rs[a.email] || {}).note) : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') +
-        '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input placeholder="' + (isBand(it) ? 'Set ' + (k + 1) + ' reps' : '#' + (k + 1)) + '" value="' + esc(isBand(it) ? (vals[k] || '') : pad2(vals[k])) + '" data-k="' + k + '" inputmode="' + (isBand(it) ? 'numeric' : 'decimal') + '">'; }).join('') + '</div></div>';
+      return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;align-items:flex-start;gap:8px"><b style="flex:1;font-size:15px">' + esc(a.name) + '</b>' + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') +
+        '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input placeholder="' + (isBand(it) ? 'Set ' + (k + 1) : '#' + (k + 1)) + '" value="' + esc(isBand(it) ? (vals[k] || '') : pad2(vals[k])) + '" data-k="' + k + '" inputmode="' + (isBand(it) ? 'numeric' : 'decimal') + '">'; }).join('') + '</div></div>';
     }).join('') + (list.length ? '<p class="muted small">Type each rep\'s time (like 7.8). It saves as you go.</p>' : '<div class="card muted">Nobody to show.</div>');
   openSheet(it.name, h, function (bd) {
     var tg = $('#tg', bd); if (tg) tg.onclick = function (e) { e.preventDefault(); itemSheet(w, i, !showAll); };
