@@ -78,10 +78,10 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.3.8';
+var BUILD='1.4.0';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
-var D = null, TAB = 'today', SAVING = 0;
+var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
 var EVENTS = ['55m', '60m', '100m', '200m', '300m', '400m', '600m', '800m', '1600m', 'Mile', '3200m', '5K XC',
   '55m hurdles', '60m hurdles', '100m hurdles', '110m hurdles', '300m hurdles', '400m hurdles',
   '4x100 split', '4x200 split', '4x400 split', '4x800 split',
@@ -121,6 +121,44 @@ function api(fn) {
     });
 }
 function authed(fn) { return api.apply(null, [fn, TOKEN].concat(Array.prototype.slice.call(arguments, 1))); }
+/* v1.4.0: never lose your place or what you typed.
+   1. Times and reps are kept on this phone the moment they're typed (outbox), then sent; unsent ones go again on reopen or when the signal returns.
+   2. Warmup mode and workout mode remember the step you're on (f2ct-run) and reopen there the same day.
+   3. The phone's Back button steps back inside the app (closes a sheet, goes to the previous step, or back to Today) instead of closing it. */
+var PEND = new Map();
+function pendSave(key, fn) { var o = PEND.get(key); if (o) clearTimeout(o.id); var id = setTimeout(function () { PEND.delete(key); fn(); }, 700); PEND.set(key, { id: id, fn: fn }); return id; }
+function flushPend() { PEND.forEach(function (o, k) { clearTimeout(o.id); PEND.delete(k); try { o.fn(); } catch (e) {} }); }
+function outbox() { try { return JSON.parse(localStorage.getItem('f2ct-out') || '[]'); } catch (e) { return []; } }
+function setOutbox(a) { try { localStorage.setItem('f2ct-out', JSON.stringify(a)); } catch (e) {} }
+function rkey(r) { return r.workoutId + '|' + r.athlete + '|' + r.item; }
+function mergeOutbox() { if (!D || !D.results) return; outbox().forEach(function (rec) { D.results = D.results.filter(function (r) { return rkey(r) !== rkey(rec); }).concat([rec]); }); }
+function sentOk(rec) { setOutbox(outbox().filter(function (r) { return !(rkey(r) === rkey(rec) && r.values === rec.values && r.done === rec.done); })); }
+function logResultSafe(rec) {
+  setOutbox(outbox().filter(function (r) { return rkey(r) !== rkey(rec); }).concat([rec]));
+  if (D) { D.results = D.results.filter(function (r) { return rkey(r) !== rkey(rec); }).concat([rec]); try { localStorage.setItem('f2ct-d', JSON.stringify({ t: TOKEN.slice(0, 12), d: D })); } catch (e) {} }
+  return authed('logResult', rec).then(function (x) { sentOk(rec); return x; }, function () { toast('Saved on this phone. It sends when you have signal.', 2500); });
+}
+function flushOutbox() { if (!TOKEN) return; outbox().forEach(function (rec) { authed('logResult', rec).then(function () { sentOk(rec); }).catch(function () {}); }); }
+var RUN = null;
+function saveRun() { try { RUN ? localStorage.setItem('f2ct-run', JSON.stringify(RUN)) : localStorage.removeItem('f2ct-run'); } catch (e) {} }
+function resumeRun() {
+  if (resumeRun.done || !D) return; resumeRun.done = 1;
+  var r = null; try { r = JSON.parse(localStorage.getItem('f2ct-run') || 'null'); } catch (e) {}
+  if (!r || r.day !== localDay() || $('.wm')) return;
+  if (r.kind === 'wm') return warmupMode(r.where, r);
+  if (r.kind === 'day') { var ws = (r.ids || []).map(function (id) { return D.workouts.filter(function (w) { return w.id === id; })[0]; }).filter(Boolean); if (ws.length) dayMode(ws, r.withWarmup, r); }
+}
+var TRAP = false;
+function trap() { if (!TRAP) { try { history.pushState({ f2ct: 1 }, ''); TRAP = true; } catch (e) {} } }
+window.addEventListener('popstate', function () {
+  TRAP = false;
+  if ($('#sheet')) { closeSheet(); trap(); return; }
+  var w = $('.wm'); if (w) { var b = $('#bk', w); if (b && !b.disabled) b.click(); trap(); return; }
+  if (D && TAB !== 'today') { TAB = 'today'; render(); window.scrollTo(0, 0); }
+});
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { flushPend(); saveRun(); } else flushOutbox(); });
+window.addEventListener('pagehide', function () { flushPend(); saveRun(); });
+window.addEventListener('online', flushOutbox);
 function fail(e) { toast(e && e.message ? e.message : 'Something went wrong.', 3800); }
 
 /* -------------------------------------------------------------- sheet */
@@ -130,7 +168,7 @@ function openSheet(title, html, mount) {
   bg.innerHTML = '<div class="sheet"><div class="hd"><b>' + esc(title) + '</b><button aria-label="Close">✕</button></div><div class="bd">' + html + '</div></div>';
   bg.addEventListener('click', function (e) { if (e.target === bg) closeSheet(); });
   $('.hd button', bg).onclick = closeSheet;
-  document.body.appendChild(bg);
+  document.body.appendChild(bg); trap();
   if (mount) mount($('.bd', bg));
   return $('.bd', bg);
 }
@@ -140,7 +178,7 @@ function closeSheet() { var s = $('#sheet'); if (s) s.remove(); }
 function signOutLocal() { TOKEN = ''; localStorage.removeItem('f2ct-token'); localStorage.removeItem('f2ct-d'); D = null; }
 /* Speed: the last screen data is kept on the phone, so the app opens instantly and updates itself a moment later. */
 var FRESH = 0;
-function setD(d) { D = d; try { localStorage.setItem('f2ct-d', JSON.stringify({ t: TOKEN.slice(0, 12), d: d })); } catch (e) {} }
+function setD(d) { D = d; mergeOutbox(); try { localStorage.setItem('f2ct-d', JSON.stringify({ t: TOKEN.slice(0, 12), d: d })); } catch (e) {} }
 function cachedD() { try { var c = JSON.parse(localStorage.getItem('f2ct-d') || 'null'); return c && c.t === TOKEN.slice(0, 12) ? c.d : null; } catch (e) { return null; } }
 function busy() { return !!document.querySelector('#sheet,.wm,input:focus,textarea:focus'); }
 function updDot(on) { var w = $('#who'); if (w) w.classList.toggle('sync', !!on); }
@@ -218,8 +256,9 @@ function start() {
   if (!API_URL) { $('#main').innerHTML = '<div class="card"><h2 style="margin-top:0">Almost ready</h2><p class="muted">The app is built but not connected to its Google backend yet. Coach Nicholas is finishing setup.</p></div>'; return; }
   if (!TOKEN) return linkFromMain().then(function (ok) { return ok ? start() : showLogin(); });
   var c = cachedD();
-  if (c) { D = c; render(); updDot(true); return reload().then(function () { updDot(false); if (!busy()) render(); }).catch(function (e) { updDot(false); if (!TOKEN) showLogin(e.message); }); }
-  return reload().then(render).catch(function (e) { if (!TOKEN) showLogin(e.message); else { $('#main').innerHTML = '<div class="card">' + esc(e.message) + '<div style="margin-top:10px"><button class="btn alt" onclick="start()">Try again</button></div></div>'; } });
+  flushOutbox();
+  if (c) { D = c; mergeOutbox(); render(); resumeRun(); updDot(true); return reload().then(function () { updDot(false); if (!busy()) render(); }).catch(function (e) { updDot(false); if (!TOKEN) showLogin(e.message); }); }
+  return reload().then(function () { render(); resumeRun(); }).catch(function (e) { if (!TOKEN) showLogin(e.message); else { $('#main').innerHTML = '<div class="card">' + esc(e.message) + '<div style="margin-top:10px"><button class="btn alt" onclick="start()">Try again</button></div></div>'; } });
 }
 function reload() { return authed('load').then(function (d) { setD(d); return d; }); }
 function refresh() {
@@ -246,6 +285,8 @@ function render() {
   $('#who').innerHTML = esc(first(D.me.name)) + '<br><a href="#" id="so2" style="font-size:12px">Sign out</a>';
   $('#so2').onclick = function (e) { e.preventDefault(); doSignOut(); };
   var tabs = tabsFor(); if (!tabs.some(function (t) { return t[0] === TAB; })) TAB = 'today';
+  try { localStorage.setItem('f2ct-tab', TAB); } catch (e) {}
+  if (TAB !== 'today') trap();
   var unseen = D.updates.filter(function (u) { return !u.seen; }).length;
   var nav = $('#nav'); nav.style.display = 'flex';
   nav.innerHTML = tabs.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (TAB === t[0] ? 'on' : '') + '"><span class="i">' + t[1] + '</span>' + t[2] + (t[0] === 'updates' && unseen ? '<span class="badge">' + unseen + '</span>' : '') + '</button>'; }).join('');
@@ -469,16 +510,16 @@ function openWorkout(id, email) {
       var i = Number(card.dataset.item), timer = null;
       function save() {
         clearTimeout(timer);
-        timer = setTimeout(function () {
+        timer = pendSave(card, function () {
           var vals = $$('[data-k]', card).map(function (x) { return pad2(x.value); });
           var done = $('[data-done]', card).checked;
           if (!done && vals.filter(String).length === w.items[i].reps) { done = true; $('[data-done]', card).checked = true; }
           var rec = { workoutId: w.id, athlete: who.email, item: i, values: vals.join(','), done: done, note: $('[data-note]', card).value };
-          authed('logResult', rec).then(function () {
+          logResultSafe(rec).then(function () {
             D.results = D.results.filter(function (r) { return !(r.workoutId === w.id && r.athlete === who.email && r.item === i); }).concat([rec]);
             toast('Saved', 900);
           }).catch(fail);
-        }, 700);
+        });
       }
       $$('input', card).forEach(function (x) { x.addEventListener(x.type === 'checkbox' ? 'change' : 'input', save); });
     });
@@ -512,9 +553,10 @@ function restSecs(txt) { var m = String(txt || '').match(/(\d+(?:\.\d+)?)\s*(min
 /* Coach session runner. Start today's workout = attendance, the full team warmup (with the 800 m jog), then every part of the day in order
    (All Together, Group B, Group A, All Together). Group parts ("Group A: …") ask which athletes are in that group the first time you reach them. */
 function workoutMode(w) { if (w) dayMode([w], false); }
-function dayMode(ws, withWarmup) {
+function dayMode(ws, withWarmup, resume) {
   ws = (ws || []).filter(Boolean); if (!ws.length) return;
   var t = localDay(), date = ws[0].date, started = Date.now(), restEnd = 0, k = 0, wuLogged = false;
+  if (resume) { started = resume.started || started; wuLogged = !!resume.wuLogged; }
   var here = {}; D.attendance.forEach(function (a) { if (a.date === date && a.present) here[a.athlete] = 1; });
   var tookAtt = Object.keys(here).length > 0, picks = {}, asked = {}, showAll = false;
   var steps = [];
@@ -536,7 +578,7 @@ function dayMode(ws, withWarmup) {
     var c = $('.wclk', el); if (c) c.textContent = clock(Date.now() - started);
     var r = $('#rst', el); if (r && restEnd) { var left = restEnd - Date.now(); if (left <= 0) { restEnd = 0; r.textContent = 'Rest over: GO'; r.classList.remove('alt'); try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (e) {} } else r.textContent = 'Rest ' + clock(left) + ' (tap to stop)'; }
   }, 250);
-  function close() { clearInterval(tick); el.remove(); render(); }
+  function close() { clearInterval(tick); el.remove(); RUN = null; saveRun(); render(); }
   function head(label) {
     return '<div class="top"><span>' + esc(label) + '</span><span>' + (k + 1) + ' of ' + steps.length + ' · <span class="wclk"></span></span></div>' +
       '<div class="bar" style="margin-bottom:10px"><i style="width:' + ((k + 1) / steps.length * 100) + '%"></i></div>';
@@ -621,14 +663,14 @@ function dayMode(ws, withWarmup) {
       var em = card.dataset.a, timer = null; bindSw(card);
       $('[data-k]', card).addEventListener('input', function () {
         var inp = this; clearTimeout(timer); $('[data-st]', card).textContent = '…';
-        timer = setTimeout(function () {
+        timer = pendSave(card, function () {
           var mark = jogMark(inp.value), old = JOG[em]; if (mark && mark !== inp.value.trim()) inp.value = mark;
           if (old) { authed('deleteTime', old).catch(function () {}); D.times = D.times.filter(function (x) { return x.id !== old; }); delete JOG[em]; }
           if (!mark) { $('[data-st]', card).textContent = ''; return; }
           authed('logTime', { athlete: em, event: ev, mark: mark, timing: 'hand', date: date }).then(function (id) {
             JOG[em] = id; D.times.push({ id: id, date: date, athlete: em, event: ev, mark: mark, timing: 'hand' }); $('[data-st]', card).textContent = 'Saved ✓';
           }).catch(function (e) { $('[data-st]', card).textContent = 'Not saved'; fail(e); });
-        }, 700);
+        });
       });
     });
   }
@@ -645,6 +687,7 @@ function dayMode(ws, withWarmup) {
     var sk = $('#skip', el); if (sk) sk.onclick = function (e) { e.preventDefault(); logWarm(); k = firstWork; draw(); };
   }
   function draw(back) {
+    RUN = { kind: 'day', ids: ws.map(function (w) { return w.id; }), withWarmup: !!withWarmup, k: k, started: started, wuLogged: wuLogged, day: localDay() }; saveRun(); trap();
     var s = steps[k];
     if (s.wu) return drawWu(s.wu);
     if (isSplit(s.w) && !asked[s.w.id] && !back) return drawPick(s.w, function () { draw(); });
@@ -673,19 +716,20 @@ function dayMode(ws, withWarmup) {
       var em = card.dataset.a, timer = null; bindSw(card); bindBand(card, function () { var f = $('[data-k]', card); if (f) f.dispatchEvent(new Event('input')); }); var dn = $('[data-dn]', card); if (dn) dn.onchange = function () { var f = $('[data-k]', card); if (f) f.dispatchEvent(new Event('input')); };
       $$('[data-k]', card).forEach(function (x) { x.addEventListener('input', function () {
         clearTimeout(timer); $('[data-st]', card).textContent = '…';
-        timer = setTimeout(function () {
+        timer = pendSave(card, function () {
           var vals = $$('[data-k]', card).map(function (y) { return isBand(it) ? y.value.trim() : pad2(y.value); });
           var old = rs[em] || {}, rec = { workoutId: w.id, athlete: em, item: i, values: vals.join(','), done: isDone(card, vals, it), note: card.dataset.band ? 'Band: ' + card.dataset.band : (old.note || '') };
-          authed('logResult', rec).then(function () {
+          logResultSafe(rec).then(function () {
             D.results = D.results.filter(function (r) { return !(r.workoutId === w.id && r.athlete === em && r.item === i); }).concat([rec]); rs[em] = rec;
             try { localStorage.setItem('f2ct-d', JSON.stringify({ t: TOKEN.slice(0, 12), d: D })); } catch (e) {}
             $('[data-st]', card).textContent = 'Saved ✓';
           }).catch(function (e) { $('[data-st]', card).textContent = 'Not saved'; fail(e); });
-        }, 700);
+        });
       }); });
     });
   }
-  if (!tookAtt && date === t) drawAtt(function () { draw(); }); else draw();
+  if (resume) { k = Math.max(0, Math.min(steps.length - 1, resume.k || 0)); asked = {}; steps.forEach(function (st, j) { if (j < k && st.w) asked[st.w.id] = 1; }); }
+  if (!tookAtt && date === t && !resume) drawAtt(function () { draw(); }); else draw();
 }
 /* Coach: one drill, every athlete who's here, a box per rep. Saves as you type. */
 function liRow(w, i) {
@@ -851,15 +895,15 @@ function itemSheet(w, i, showAll) {
       var em = card.dataset.a, timer = null; bindSw(card); bindBand(card, function () { var f = $('[data-k]', card); if (f) f.dispatchEvent(new Event('input')); }); var dn = $('[data-dn]', card); if (dn) dn.onchange = function () { var f = $('[data-k]', card); if (f) f.dispatchEvent(new Event('input')); };
       $$('[data-k]', card).forEach(function (x) { x.addEventListener('input', function () {
         clearTimeout(timer); $('[data-st]', card).textContent = '…';
-        timer = setTimeout(function () {
+        timer = pendSave(card, function () {
           var vals = $$('[data-k]', card).map(function (y) { return isBand(it) ? y.value.trim() : pad2(y.value); });
           var old = rs[em] || {}, rec = { workoutId: w.id, athlete: em, item: i, values: vals.join(','), done: isDone(card, vals, it), note: card.dataset.band ? 'Band: ' + card.dataset.band : (old.note || '') };
-          authed('logResult', rec).then(function () {
+          logResultSafe(rec).then(function () {
             D.results = D.results.filter(function (r) { return !(r.workoutId === w.id && r.athlete === em && r.item === i); }).concat([rec]); rs[em] = rec;
             try { localStorage.setItem('f2ct-d', JSON.stringify({ t: TOKEN.slice(0, 12), d: D })); } catch (e) {}
             $('[data-st]', card).textContent = 'Saved ✓';
           }).catch(function (e) { $('[data-st]', card).textContent = 'Not saved'; fail(e); });
-        }, 700);
+        });
       }); });
     });
     bindHeat(bd); bindAllDone(bd);
@@ -1099,13 +1143,15 @@ function moveSheet(order) {
   var m = D.warmups.filter(function (w) { return w.order === order; })[0]; if (!m) return;
   openSheet(m.name, '<div class="dose" style="color:var(--blue2);font-weight:700;font-size:18px">' + esc(m.dose) + '</div><p style="font-size:16px">' + esc(m.cues) + '</p>' + videoHtml(m.video));
 }
-function warmupMode(where) {
+function warmupMode(where, resume) {
   var list = D.warmups.slice(), i = 0, started = Date.now(), done = {};
+  if (resume) { i = Math.min(resume.i || 0, list.length - 1); started = resume.started || started; done = resume.done || {}; }
   if (!list.length) return toast('The warmup list is empty.');
   var el = document.createElement('div'); el.className = 'wm'; document.body.appendChild(el);
   var tick = setInterval(function () { var c = $('.clock', el); if (c) c.textContent = clock(Date.now() - started); }, 500);
   function clock(ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   function draw() {
+    RUN = { kind: 'wm', where: where, i: i, started: started, done: done, day: localDay() }; saveRun(); trap();
     var m = list[i], plyo = /plyo|advanced/i.test(m.block);
     el.innerHTML = '<div class="top"><span>' + (where === 'home' ? 'On my own' : 'At practice') + ' · ' + esc(m.block) + '</span><span>' + (i + 1) + ' of ' + list.length + '</span></div>' +
       '<div class="bar"><i style="width:' + ((i + 1) / list.length * 100) + '%"></i></div>' +
@@ -1120,7 +1166,7 @@ function warmupMode(where) {
     $('#qt', el).onclick = function (e) { e.preventDefault(); if (Object.keys(done).length >= 3 && D.me.role === 'athlete') finish(); else close(); };
     var v = $('#vid', el); if (v) v.onclick = function () { moveSheet(m.order); };
   }
-  function close() { clearInterval(tick); el.remove(); }
+  function close() { clearInterval(tick); el.remove(); RUN = null; saveRun(); }
   function finish() {
     var n = Object.keys(done).length, mins = Math.round((Date.now() - started) / 60000);
     close();
