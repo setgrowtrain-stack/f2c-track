@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.4.3';
+var BUILD='1.4.4';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -173,6 +173,23 @@ function openSheet(title, html, mount) {
   return $('.bd', bg);
 }
 function closeSheet() { var s = $('#sheet'); if (s) s.remove(); }
+
+/* ------------------------------------------------- share the app (QR) */
+var SHARE_URL = 'https://setgrowtrain-stack.github.io/f2c-track/';
+function shareApp() {
+  openSheet('Share the app', '<div style="background:#fff;border-radius:14px;padding:14px;text-align:center"><img src="icons/qr.png" alt="QR code for the F2C Track app" style="width:100%;max-width:320px;height:auto;display:block;margin:0 auto"><div style="color:#0b1f3a;font-weight:700;margin-top:8px;word-break:break-all">setgrowtrain-stack.github.io/f2c-track</div></div>' +
+    '<ol class="small" style="margin:14px 0 0;padding-left:20px;display:grid;gap:6px"><li>Point the phone camera at the code and tap the link.</li><li>Type their email and tap <b>Email me a code</b>.</li><li>New people send a request; you and Coach Deidra get an email to approve them as an athlete or parent.</li><li>Tap <b>Save to App</b> so it opens like an app.</li></ol>' +
+    '<div class="row2" style="margin-top:14px"><button class="btn" id="shLink">Send link</button><button class="btn alt" id="cpLink">Copy link</button></div>',
+    function (bd) {
+      $('#shLink', bd).onclick = function () {
+        if (navigator.share) navigator.share({ title: 'Fit 2 Compete Track Training', text: 'Sign in to the F2C Track app:', url: SHARE_URL }).catch(function () {});
+        else $('#cpLink', bd).click();
+      };
+      $('#cpLink', bd).onclick = function () {
+        (navigator.clipboard ? navigator.clipboard.writeText(SHARE_URL) : Promise.reject()).then(function () { toast('Link copied.'); }, function () { prompt('Copy this link:', SHARE_URL); });
+      };
+    });
+}
 
 /* ------------------------------------------------------------ sign in */
 function signOutLocal() { TOKEN = ''; localStorage.removeItem('f2ct-token'); localStorage.removeItem('f2ct-d'); D = null; }
@@ -331,7 +348,8 @@ function rToday() {
       '<div class="pirow" id="rdyList"><span class="ic">🩺</span><div class="tx"><div class="t">Daily check</div><div class="s">' + checked + ' of ' + ath.length + ' checked in' + (pains.length ? ' · ' + pains.length + ' pain flag' + (pains.length > 1 ? 's' : '') : '') + '</div></div>' + (pains.length ? '<span class="dot r"></span>' : '') + '<span class="chev">›</span></div>' +
       '<div class="pirow" id="painBtn"><span class="ic">🩹</span><div class="tx"><div class="t">Pain, injury or note</div><div class="s">' + (function () { var n = athletes().filter(function (a) { return recentFlags(a.email).length; }).length; return n ? n + ' athlete' + (n > 1 ? 's' : '') + ' flagged in the last 2 weeks' : 'Log it for any athlete'; })() + '</div></div><span class="chev">›</span></div>' +
       '<div class="pirow" id="ttBtn"><span class="ic">⏱</span><div class="tx"><div class="t">Time trial</div><div class="s">Lanes, Go button, rest countdown</div></div><span class="chev">›</span></div>' +
-      '<div class="pirow" id="newUpd"><span class="ic">📣</span><div class="tx"><div class="t">Post an update</div><div class="s">Athletes and parents see it in the app</div></div><span class="chev">›</span></div></div>';
+      '<div class="pirow" id="newUpd"><span class="ic">📣</span><div class="tx"><div class="t">Post an update</div><div class="s">Athletes and parents see it in the app</div></div><span class="chev">›</span></div>' +
+      '<div class="pirow" id="shareApp"><span class="ic">📲</span><div class="tx"><div class="t">Share the app</div><div class="s">QR code for new athletes and parents to scan</div></div><span class="chev">›</span></div>' + '</div>';
     var tw = D.workouts.filter(function (w) { return w.date === t; });
     h += '<h2>Today\'s plan</h2>' + (tw.length ? dayOverview(tw) + '<button class="btn wide" id="goW" style="margin-top:6px">Open Workouts to start ›</button>' : '<div class="card muted">Nothing posted for today. <a href="#" id="newW">Write one</a></div>');
     var noConsent = ath.filter(function (a) { return !a.parentConsent; });
@@ -344,6 +362,7 @@ function rToday() {
   var rl = $('#rdyList'); if (rl) rl.onclick = readinessList;
   var pb = $('#painBtn'); if (pb) pb.onclick = painPicker;
   var nu = $('#newUpd'); if (nu) nu.onclick = updateForm;
+  var sa = $('#shareApp'); if (sa) sa.onclick = shareApp;
   bindLi($('#main'));
   var gw = $('#goW'); if (gw) gw.onclick = function () { TAB = 'workouts'; render(); scrollTo(0, 0); };
   $$('[data-ov]').forEach(function (r) { r.onclick = function () { workoutMode(workoutById(r.dataset.ov)); }; });
@@ -1290,6 +1309,7 @@ function timeForm(email) {
 function rTeam() {
   var ath = athletes(), t = localDay();
   var h = '<div class="row2"><button class="btn" id="addp">+ Add someone</button><button class="btn alt" id="att">Attendance</button></div>';
+  h += '<div class="pilist" style="margin-top:10px">' + '<div class="pirow" id="shareApp"><span class="ic">📲</span><div class="tx"><div class="t">Share the app</div><div class="s">QR code for new athletes and parents to scan</div></div><span class="chev">›</span></div>' + '</div>';
   var groups = ['(No group)'].concat(D.groups), by = {};
   ath.forEach(function (a) { var gs = groupsOf(a.email); (gs.length ? gs : ['(No group)']).forEach(function (g) { (by[g] = by[g] || []).push(a); }); });
   groups.forEach(function (g) {
@@ -1308,6 +1328,7 @@ function rTeam() {
   if (inactive.length) h += '<h2>Removed</h2><div class="pilist">' + inactive.map(function (p) { return '<div class="pirow" data-p="' + esc(p.email) + '"><span class="ic">⏸</span><div class="tx"><div class="t">' + esc(p.name) + '</div><div class="s">' + esc(p.role) + ' · ' + esc(p.email) + '</div></div><span class="chev">›</span></div>'; }).join('') + '</div>';
   $('#main').innerHTML = h;
   $('#addp').onclick = function () { personForm(); };
+  $('#shareApp').onclick = shareApp;
   $('#att').onclick = function () { attendanceSheet(t); };
   $$('[data-p]').forEach(function (el) { el.onclick = function () { personSheet(el.dataset.p); }; });
 }
