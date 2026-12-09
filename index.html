@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.5.1';
+var BUILD='1.6.1';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -471,7 +471,7 @@ function rWorkouts() {
   bindCommon();
   var nw = $('#nw'); if (nw) nw.onclick = function () { workoutEditor({ date: localDay() }); };
   var ask = $('#ask'); if (ask) ask.onclick = askClaude;
-  var sd = $('#startDay'); if (sd) sd.onclick = function () { dayMode(D.workouts.filter(function (w) { return w.date === localDay(); }).sort(wSort(1)), true); };
+  var sd = $('#startDay'); if (sd) sd.onclick = function () { var r = null; try { r = JSON.parse(localStorage.getItem('f2ct-run') || 'null'); } catch (e) {} dayMode(D.workouts.filter(function (w) { return w.date === localDay(); }).sort(wSort(1)), true, r && r.kind === 'day' && r.day === localDay() && r.withWarmup ? r : null); };
   $$('[data-wu]').forEach(function (r) { r.onclick = function () { warmupMode('practice'); }; });
   $$('[data-rq]').forEach(function (el) { el.onclick = function () { requestSheet(el.dataset.rq); }; });
 }
@@ -598,9 +598,45 @@ function dayMode(ws, withWarmup, resume) {
     var r = $('#rst', el); if (r && restEnd) { var left = restEnd - Date.now(); if (left <= 0) { restEnd = 0; r.textContent = 'Rest over: GO'; r.classList.remove('alt'); try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (e) {} } else r.textContent = 'Rest ' + clock(left) + ' (tap to stop)'; }
   }, 250);
   function close() { clearInterval(tick); el.remove(); RUN = null; saveRun(); render(); }
+  function hide() { clearInterval(tick); el.remove(); render(); }   // leave the workout open to come back to
   function head(label) {
-    return '<div class="top"><span>' + esc(label) + '</span><span>' + (k + 1) + ' of ' + steps.length + ' · <span class="wclk"></span></span></div>' +
-      '<div class="bar" style="margin-bottom:10px"><i style="width:' + ((k + 1) / steps.length * 100) + '%"></i></div>';
+    return '<div class="top" style="align-items:center"><button class="btn alt sm" id="bk">‹ List</button><span style="text-align:right">' + esc(label.split(':')[0]) + ' · <span class="wclk"></span></span></div>' +
+      '<div class="bar" style="margin:8px 0"><i style="width:' + ((k + 1) / steps.length * 100) + '%"></i></div>';
+  }
+  /* The day as a list (like the main app's workout list): sections, one row per drill with progress. Tap a row to open just that drill. */
+  function itemCount(w, i) {
+    var ch = chosen(w), rs = {}; resultsForItem(w.id, i).forEach(function (r) { if (String(r.values || '').replace(/,/g, '') || r.done) rs[r.athlete] = 1; });
+    return { n: ch.filter(function (a) { return rs[a.email]; }).length, of: ch.length };
+  }
+  function statusHtml(n, of) {
+    if (of && n >= of) return '<span style="color:var(--green);font-size:20px;font-weight:800">✓</span>';
+    return '<span class="muted small" style="white-space:nowrap">' + (of ? n + '/' + of : '—') + '</span>';
+  }
+  function drawList() {
+    var tot = 0, done = 0, h = '';
+    var firstWu = steps.findIndex(function (s2) { return s2.wu; });
+    if (firstWu >= 0) {
+      tot++; if (wuLogged) done++;
+      h += '<h3 style="margin:14px 0 6px">🔥 Warmup</h3><div class="card" style="padding:0 12px"><div class="lrow" data-k="' + firstWu + '" style="display:flex;align-items:center;gap:10px;padding:12px 0;cursor:pointer"><div style="flex:1"><b>Team warmup</b><div class="muted small">' + D.warmups.length + ' moves · dynamic stretches, 800 m jog, drills, plyos</div></div>' + (wuLogged ? statusHtml(1, 1) : '<span class="chev">›</span>') + '</div></div>';
+    }
+    ws.forEach(function (w) {
+      var rows = '', first = -1;
+      w.items.forEach(function (it, i) {
+        var idx = steps.findIndex(function (s2) { return s2.w === w && s2.i === i; }), c = itemCount(w, i); tot++; if (c.of && c.n >= c.of) done++; else if (first < 0) first = idx;
+        rows += '<div class="lrow" data-k="' + idx + '" style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:' + (i ? '1px solid var(--line)' : '0') + ';cursor:pointer"><div style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(shortName(it.name)) + '</b><div class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + it.reps + (isBand(it) ? (it.reps > 1 ? ' sets' : ' set') : (it.reps > 1 ? ' reps' : ' rep')) + (it.target ? ' · ' + esc(it.target) : '') + '</div></div>' + statusHtml(c.n, c.of) + '</div>';
+      });
+      h += '<div style="display:flex;align-items:center;justify-content:space-between;margin:14px 0 6px"><h3 style="margin:0">' + (isSplit(w) ? '👥 ' : '🏃 ') + esc(w.title) + '</h3>' + (first >= 0 ? '<a href="#" class="small" style="white-space:nowrap;margin-left:8px" data-go="' + first + '">Start ›</a>' : '') + '</div><div class="card" style="padding:0 12px">' + rows + '</div>';
+    });
+    el.innerHTML = '<div class="top" style="align-items:center"><button class="btn alt sm" id="bk">‹ Close</button><span>' + done + ' of ' + tot + ' done · <span class="wclk"></span></span></div>' +
+      '<div class="bar" style="margin:8px 0 4px"><i style="width:' + (tot ? done / tot * 100 : 0) + '%"></i></div>' +
+      '<div class="nm" style="font-size:24px;margin:8px 0 0">' + esc(ws.length > 1 ? 'Today\'s workout' : ws[0].title) + '</div>' + h +
+      '<div class="row2" style="margin-top:16px"><button class="btn alt" id="att2">Attendance (' + Object.keys(here).length + ')</button><button class="btn" id="fin">Finish workout</button></div><div style="height:20px"></div>';
+    el.scrollTop = 0;
+    $('#bk', el).onclick = hide;
+    $('#fin', el).onclick = function () { toast('Workout finished: ' + clock(Date.now() - started) + '.'); close(); };
+    $('#att2', el).onclick = function () { drawAtt(function () { k = -1; draw(); }); };
+    $$('[data-k].lrow', el).forEach(function (r) { r.onclick = function () { k = Number(r.dataset.k); draw(); }; });
+    $$('[data-go]', el).forEach(function (a2) { a2.onclick = function (e) { e.preventDefault(); k = Number(a2.dataset.go); draw(); }; });
   }
   function saveHere(att) {
     here = {}; Object.keys(att).forEach(function (e) { if (att[e]) here[e] = 1; }); tookAtt = true; picks = {};
@@ -639,12 +675,13 @@ function dayMode(ws, withWarmup, resume) {
       '<div class="nm" style="font-size:24px">Who\'s in ' + esc(isSplit(w) ? w.title.split(':')[0] : 'this part') + '?</div><div class="muted small">' + (isSplit(w) ? 'Check the athletes in this group.' : 'Checked from today\'s attendance.') + ' Showing ' + (tookAtt && !showAll ? 'the ' + list.length + ' here today' : 'everyone') + ' · <a href="#" id="sa">' + (showAll ? 'Only who\'s here' : 'Someone missing?') + '</a></div>' +
       '<div class="row2" style="margin:10px 0"><button class="btn alt sm" id="all">All shown</button><button class="btn alt sm" id="none">Clear</button></div>' +
       checks(list, p, function (a) { return here[a.email] ? '' : ' <span class="muted small">(not marked here)</span>'; }) +
-      '<div class="row2" style="margin-top:14px"><button class="btn alt" id="bk">Back</button><button class="btn" id="go">Start (<span id="cnt">' + cnt() + '</span>)</button></div>';
+      '<div class="row2" style="margin-top:14px"><button class="btn alt" id="pk0">Back</button><button class="btn" id="go">Start (<span id="cnt">' + cnt() + '</span>)</button></div>';
     $$('[data-p]', el).forEach(function (c) { c.onchange = function () { p[c.dataset.p] = c.checked; $('#cnt', el).textContent = cnt(); }; });
     $('#all', el).onclick = function () { list.forEach(function (a) { p[a.email] = true; }); drawPick(w, after); };
     $('#none', el).onclick = function () { Object.keys(p).forEach(function (e) { p[e] = false; }); drawPick(w, after); };
     $('#sa', el).onclick = function (e) { e.preventDefault(); showAll = !showAll; drawPick(w, after); };
-    $('#bk', el).onclick = function () { if (k > 0) { k--; draw(true); } else close(); };
+    $('#pk0', el).onclick = function () { k = -1; draw(); };
+    $('#bk', el).onclick = function () { k = -1; draw(); };
     $('#go', el).onclick = function () {
       if (!cnt()) return toast('Pick at least one athlete.');
       if (date === t && chosen(w).some(function (a) { return !here[a.email]; })) { var att = {}; Object.keys(here).forEach(function (e) { att[e] = true; }); chosen(w).forEach(function (a) { att[a.email] = true; }); var keep = picks[w.id]; saveHere(att); picks[w.id] = keep; }
@@ -652,21 +689,22 @@ function dayMode(ws, withWarmup, resume) {
     };
   }
   function nav(nextLabel) {
-    return '<div class="row2" style="margin-top:12px"><button class="btn alt" id="bk"' + (k ? '' : ' disabled') + '>Back</button><button class="btn" id="nx">' + nextLabel + '</button></div>';
+    return '<div class="row2" style="margin-top:12px"><button class="btn alt" id="pv"' + (k ? '' : ' disabled') + '>‹ Prev</button><button class="btn" id="nx">' + nextLabel + '</button></div>';
   }
   function nextLabel() {
-    if (k === steps.length - 1) return 'Finish';
+    if (k === steps.length - 1) return 'Back to list';
     var s = steps[k], n = steps[k + 1];
     if (s.wu && !n.wu) return 'Warmup done';
     if (s.wu) return 'Done, next';
     return n.w !== s.w ? 'Next: ' + esc(n.w.title.split(':')[0]) : 'Next drill';
   }
   function bindNav() {
-    $('#bk', el).onclick = function () { restEnd = 0; if (k > 0) { k--; draw(true); } };
+    $('#bk', el).onclick = function () { restEnd = 0; k = -1; draw(); };
+    var pv = $('#pv', el); if (pv) pv.onclick = function () { restEnd = 0; if (k > 0) { k--; draw(true); } };
     $('#nx', el).onclick = function () {
       restEnd = 0;
       if (steps[k].wu && (k === steps.length - 1 || !steps[k + 1].wu)) logWarm();
-      if (k < steps.length - 1) { k++; draw(); } else { toast('Workout finished: ' + clock(Date.now() - started) + '.'); close(); }
+      if (k < steps.length - 1 && !(steps[k].wu && !steps[k + 1].wu)) { k++; draw(); } else { k = -1; draw(); }   // after the warmup or the last drill, back to the list
     };
     var q = $('#qt', el); if (q) q.onclick = function (e) { e.preventDefault(); close(); };
   }
@@ -703,10 +741,11 @@ function dayMode(ws, withWarmup, resume) {
       '<div style="text-align:center;margin-top:10px">' + (firstWork > 0 ? '<a href="#" id="skip" class="small">Skip the rest of the warmup</a> · ' : '') + '<a href="#" id="qt" class="small">Stop workout</a></div>';
     el.scrollTop = 0; bindNav();
     var v = $('#vid', el); if (v) v.onclick = function () { moveSheet(m.order); };
-    var sk = $('#skip', el); if (sk) sk.onclick = function (e) { e.preventDefault(); logWarm(); k = firstWork; draw(); };
+    var sk = $('#skip', el); if (sk) sk.onclick = function (e) { e.preventDefault(); logWarm(); k = -1; draw(); };
   }
   function draw(back) {
     RUN = { kind: 'day', ids: ws.map(function (w) { return w.id; }), withWarmup: !!withWarmup, k: k, started: started, wuLogged: wuLogged, day: localDay() }; saveRun(); trap();
+    if (k < 0) return drawList();
     var s = steps[k];
     if (s.wu) return drawWu(s.wu);
     if (isSplit(s.w) && !asked[s.w.id] && !back) return drawPick(s.w, function () { draw(); });
@@ -716,16 +755,17 @@ function dayMode(ws, withWarmup, resume) {
     var it = w.items[i], rs = {}; resultsForItem(w.id, i).forEach(function (r) { rs[r.athlete] = r; });
     var sec = restSecs(it.rest);
     el.innerHTML = head(w.title) +
-      '<div class="nm" style="font-size:24px">' + esc(it.name) + '</div><div class="dose" style="font-size:18px">' + it.reps + (isBand(it) ? (it.reps > 1 ? ' sets' : ' set') : (it.reps > 1 ? ' reps' : ' rep')) + (it.target ? ' · ' + esc(it.target) : '') + '</div>' +
-      (it.rest ? '<div class="muted small" style="margin-top:4px">Rest: ' + esc(it.rest) + '</div>' : '') +
-      '<button class="btn alt wide" id="rst" style="margin:10px 0">Start rest ' + clock(sec * 1000) + '</button>' +
+      '<div class="nm" style="font-size:22px;margin:4px 0 2px">' + esc(shortName(it.name)) + '</div>' +
+      '<div style="font-weight:800;color:var(--blue2)">' + it.reps + (isBand(it) ? (it.reps > 1 ? ' sets' : ' set') : (it.reps > 1 ? ' reps' : ' rep')) + (it.rest ? ' <span class="muted" style="font-weight:400">· rest ' + esc(it.rest) + '</span>' : '') + '</div>' +
+      (it.target ? '<div class="muted small" style="margin-top:2px">' + esc(it.target) + '</div>' : '') +
+      '<button class="btn alt sm" id="rst" style="margin:8px 0">Start rest ' + clock(sec * 1000) + '</button>' +
       (isBand(it) ? '' : heatBar(it.name)) + allDoneBtn() +
       chosen(w).map(function (a) {
         var vals = String((rs[a.email] || {}).values || '').split(',');
         return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start">' + nameBlock(a) + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') +
           '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, q) { return '<input placeholder="' + (isBand(it) ? 'Set ' + (q + 1) : '#' + (q + 1)) + '" value="' + esc(isBand(it) ? (vals[q] || '') : pad2(vals[q])) + '" data-k="' + q + '" inputmode="' + (isBand(it) ? 'numeric' : 'decimal') + '">'; }).join('') + '</div>' + doneHtml((rs[a.email] || {}).done) + '</div>';
       }).join('') + nav(nextLabel()) +
-      '<div style="text-align:center;margin-top:10px"><a href="#" id="who2" class="small">Change who\'s in this part</a> · <a href="#" id="qt" class="small">Stop workout</a></div>';
+      '<div style="text-align:center;margin-top:10px"><a href="#" id="who2" class="small">Change who\'s in this part</a></div>';
     el.scrollTop = 0;
     setTimeout(function () { bindHeat(el); }, 0); bindAllDone(el);
     bindNav();
@@ -747,8 +787,9 @@ function dayMode(ws, withWarmup, resume) {
       }); });
     });
   }
-  if (resume) { k = Math.max(0, Math.min(steps.length - 1, resume.k || 0)); asked = {}; steps.forEach(function (st, j) { if (j < k && st.w) asked[st.w.id] = 1; }); }
-  if (!tookAtt && date === t && !resume) drawAtt(function () { draw(); }); else draw();
+  if (resume) { k = resume.k < 0 ? -1 : Math.max(0, Math.min(steps.length - 1, resume.k || 0)); asked = {}; steps.forEach(function (st, j) { if (j < k && st.w) asked[st.w.id] = 1; }); }
+  if (!resume) k = -1;
+  if (!tookAtt && date === t && !resume) drawAtt(function () { k = -1; draw(); }); else draw();
 }
 /* Coach: one drill, every athlete who's here, a box per rep. Saves as you type. */
 function liRow(w, i) {
@@ -799,7 +840,7 @@ function bindSw(card) {
 /* Heats: check runners, tap Start: they run on one clock. Check more runners and Start again for a second group on its own clock.
    Each group gets its own Stop all; any runner can still be stopped alone. */
 var HEATS = [], HEATN = 0;
-function heatBar(name) { return '<div class="card" style="padding:8px 10px;margin:0 0 6px;position:sticky;top:0;z-index:2;background:var(--card2)">' + (name ? '<div style="font-weight:800;color:var(--blue);margin-bottom:4px">Timing: ' + esc(shortName(name)) + '</div>' : '') + '<div class="muted small" style="margin-bottom:6px">Check ☐ Heat on runners, then Start. Check more and Start again for a second group. Stop each runner as they finish, or Stop all for a group.</div><button class="btn wide" id="heat" disabled>Start</button><div id="heats"></div></div>'; }
+function heatBar(name) { return '<div class="card" style="padding:8px 10px;margin:0 0 6px;position:sticky;top:0;z-index:2;background:var(--card2)">' + (name ? '<div style="font-weight:800;color:var(--blue);margin-bottom:4px">Timing: ' + esc(shortName(name)) + '</div>' : '') + '<div class="muted small" style="margin-bottom:6px">Check Heat on runners, then Start. Stop each, or Stop all.</div><button class="btn wide" id="heat" disabled>Start</button><div id="heats"></div></div>'; }
 function bindHeat(root) {
   var hb = $('#heat', root), box = $('#heats', root); if (!hb) return;
   var cards = $$('[data-a]', root).filter(function (c) { return c._swStart; }), byEm = {};
