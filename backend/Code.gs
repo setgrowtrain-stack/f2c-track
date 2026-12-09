@@ -13,7 +13,7 @@ var APP_URL = 'https://setgrowtrain-stack.github.io/f2c-track/';
 var SESSION_DAYS = 365;
 var CODE_MINUTES = 10;
 var CONSENT_VERSION = '1';
-var VERSION = '1.1.0';
+var VERSION = '1.1.1';
 var REPLY_TO = 'nruffin@theruffingroup.com';
 
 var GROUPS = ['Sprints', 'Hurdles', 'Distance', 'Jumps', 'Throws', 'Multi'];
@@ -266,6 +266,11 @@ function addPerson(token, p) {
   if (r) {
     var old = sh.getRange(r, 1, 1, 11).getValues()[0];
     row[6] = old[6] || row[6];
+    if (String(old[2]) === 'coach' && role !== 'coach') {   // a coach always stays a coach; adding them as a parent only links their kids
+      role = 'coach'; row[2] = 'coach'; row[3] = old[3];
+      var ck = String(old[4] || '').toLowerCase().split(/[,\s]+/).concat(String(p.parentOf || '').toLowerCase().split(/[,\s]+/)).filter(String);
+      row[4] = ck.filter(function (k, i) { return ck.indexOf(k) === i; }).join(', ');
+    }
     if (role === 'parent' && old[4]) {   // a parent added again for a second kid keeps the first
       var kids = String(old[4]).toLowerCase().split(/[,\s]+/).concat(row[4].split(/[,\s]+/)).filter(String);
       row[4] = kids.filter(function (k, i) { return kids.indexOf(k) === i; }).join(', ');
@@ -343,7 +348,7 @@ function accessDecision(act, email, s) {
   }
   props.setProperty('BLOCKED', blocked_().filter(function (x) { return x !== email; }).join(','));
   var sh = sheet_('Users'), r = findRow_(sh, 1, email);
-  if (r) { sh.getRange(r, 3).setValue(act); sh.getRange(r, 6).setValue(true); }
+  if (r) { if (String(sh.getRange(r, 3).getValue()) !== 'coach') sh.getRange(r, 3).setValue(act); sh.getRange(r, 6).setValue(true); }
   else sh.appendRow([email, email.split('@')[0], act, '', '', true, new Date(), '']);
   MailApp.sendEmail({ to: email, name: APP_NAME, replyTo: REPLY_TO, subject: 'You\'re approved for ' + APP_NAME,
     body: 'You\'re all set. Go to ' + APP_URL + ', enter this email address and tap Email me a code. Check spam if you don\'t see it.',
@@ -470,7 +475,7 @@ function load(token) {
       if (isCoach) {
         o.parentOf = x.parentOf;
         o.consent = !!consents[x.email];
-        if (x.role === 'athlete') o.parentConsent = all.some(function (p) { return p.role === 'parent' && p.parentOf.indexOf(x.email) >= 0 && consents[p.email]; });
+        if (x.role === 'athlete') o.parentConsent = all.some(function (p) { return p.role !== 'athlete' && p.parentOf.indexOf(x.email) >= 0 && consents[p.email]; });
       }
       return o;
     });
