@@ -319,6 +319,22 @@ function render() {
   nav.innerHTML = tabs.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (TAB === t[0] ? 'on' : '') + '"><span class="i">' + t[1] + '</span>' + t[2] + (t[0] === 'updates' && unseen ? '<span class="badge">' + unseen + '</span>' : '') + '</button>'; }).join('');
   $$('button', nav).forEach(function (b) { b.onclick = function () { TAB = b.dataset.tab; render(); window.scrollTo(0, 0); }; });
   ({ today: rToday, workouts: rWorkouts, warmups: rWarmups, team: rTeam, updates: rUpdates, progress: rProgress })[TAB]();
+  runBar();
+  if (isCoach() && (TAB === 'today' || TAB === 'workouts')) {
+    var mn = $('#main') || document.querySelector('main'); if (mn && !$('#wuo', mn)) { var d = document.createElement('div'); d.id = 'wuo'; mn.insertBefore(d, mn.firstChild); }
+    wuWatch(function (m) { var b = $('#wuo'); if (!b || (TAB !== 'today' && TAB !== 'workouts') || $('.wm')) return; b.innerHTML = wuBanner(m, 'Join'); var g = $('#wugo', b); if (g) g.onclick = function () { joinCoach(m); }; }, 'tab');
+  }
+}
+function runBar() {
+  var old = $('#runbar'); if (old) old.remove();
+  var r = null; try { r = JSON.parse(localStorage.getItem('f2ct-run') || 'null'); } catch (e) {}
+  if (!r || r.day !== localDay() || $('.wm')) return;
+  var label = r.kind === 'wm' ? 'Warmup' + (D.warmups[r.i] ? ' · ' + D.warmups[r.i].name : '') : 'Today\'s workout';
+  var b = document.createElement('button'); b.id = 'runbar'; b.className = 'btn';
+  b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(74px + env(safe-area-inset-bottom));z-index:12;box-shadow:0 6px 20px rgba(0,0,0,.4)';
+  b.innerHTML = '▶ Back to the ' + esc(label) + ' <span style="font-weight:400;opacity:.8">(still running)</span>';
+  b.onclick = function () { resumeRun.done = 0; b.remove(); resumeRun(); };
+  document.body.appendChild(b);
 }
 
 /* --------------------------------------------------------------- today */
@@ -382,6 +398,7 @@ function rToday() {
 function bindCommon() {
   $$('[data-go]').forEach(function (el) { el.onclick = function () { TAB = el.dataset.go; render(); window.scrollTo(0, 0); }; });
   $$('[data-wm]').forEach(function (el) { el.onclick = function () { warmupMode(el.dataset.wm); }; });
+  wuWatch(function (m) { var b = $('#wuo'); if (!b || TAB !== 'warmups') return; b.innerHTML = wuBanner(m, 'Join'); var g = $('#wugo', b); if (g) g.onclick = function () { joinCoach(m); }; }, 'wtab');
   // coach: tapping a part of today's workout goes straight into that part; Details opens the overview, results and edit
   $$('[data-w]').forEach(function (el) { el.onclick = function () { var w = workoutById(el.dataset.w); if (isCoach() && !el.dataset.a && w && w.date === localDay()) workoutMode(w); else openWorkout(el.dataset.w, el.dataset.a); }; });
   $$('[data-wd]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); openWorkout(b.dataset.wd); }; });
@@ -590,7 +607,7 @@ function restSecs(txt) { var m = String(txt || '').match(/(\d+(?:\.\d+)?)\s*(min
 /* Coach session runner. Start today's workout = attendance, the full team warmup (with the 800 m jog), then every part of the day in order
    (All Together, Group B, Group A, All Together). Group parts ("Group A: …") ask which athletes are in that group the first time you reach them. */
 function workoutMode(w) { if (w) dayMode([w], false); }
-function dayMode(ws, withWarmup, resume) {
+function dayMode(ws, withWarmup, resume, jump) {
   ws = (ws || []).filter(Boolean); if (!ws.length) return;
   var t = localDay(), date = ws[0].date, started = Date.now(), restEnd = 0, k = 0, wuLogged = false, wuDone = {};
   if (resume) { started = resume.started || started; wuLogged = !!resume.wuLogged; (resume.wd || []).forEach(function (i) { wuDone[i] = 1; }); }
@@ -618,7 +635,7 @@ function dayMode(ws, withWarmup, resume) {
   function close() { clearInterval(tick); el.remove(); RUN = null; saveRun(); render(); }
   function hide() { clearInterval(tick); el.remove(); render(); }   // leave the workout open to come back to
   function head(label) {
-    return '<div class="top" style="align-items:center"><button class="btn alt sm" id="bk">‹ List</button><span style="text-align:right">' + esc(label.split(':')[0]) + ' · <span class="wclk"></span></span></div>' +
+    return '<div class="top" style="align-items:center;gap:6px"><button class="btn alt sm" id="bk">‹ List</button><button class="btn alt sm" id="hm" title="Leave it running">⌂</button><span style="text-align:right;flex:1">' + esc(label.split(':')[0]) + ' · <span class="wclk"></span></span></div>' +
       '<div class="bar" style="margin:8px 0"><i style="width:' + ((k + 1) / steps.length * 100) + '%"></i></div>';
   }
   /* The day as a list (like the main app's workout list): sections, one row per drill with progress. Tap a row to open just that drill. */
@@ -718,6 +735,7 @@ function dayMode(ws, withWarmup, resume) {
   }
   function bindNav() {
     $('#bk', el).onclick = function () { restEnd = 0; k = -1; draw(); };
+    var hm = $('#hm', el); if (hm) hm.onclick = hide;
     var pv = $('#pv', el); if (pv) pv.onclick = function () { restEnd = 0; if (k > 0) { k--; draw(true); } };
     $('#nx', el).onclick = function () {
       restEnd = 0; if (steps[k] && steps[k].wu) wuDone[k] = 1;
@@ -730,7 +748,7 @@ function dayMode(ws, withWarmup, resume) {
   function drawJog(m) {
     var list = athletes().filter(function (a) { return !tookAtt || here[a.email]; }), ev = '800 m jog (warmup)';
     var have = {}; D.times.forEach(function (x) { if (x.event === ev && x.date === date) { have[x.athlete] = x.mark; JOG[x.athlete] = JOG[x.athlete] || x.id; } });
-    el.innerHTML = head('Warmup · ' + m.block) + wuStrip() + '<div class="nm" style="font-size:24px">' + esc(m.name) + '</div><div class="dose" style="font-size:18px">' + esc(m.dose) + '</div><div class="muted small" style="margin:4px 0 8px">' + esc(m.cues) + '</div>' + heatBar(m.name) + allDoneBtn(true) +
+    el.innerHTML = head('Warmup · ' + m.block) + '<div id="wuo"></div>' + wuStrip() + '<div class="nm" style="font-size:24px">' + esc(m.name) + '</div><div class="dose" style="font-size:18px">' + esc(m.dose) + '</div><div class="muted small" style="margin:4px 0 8px">' + esc(m.cues) + '</div>' + heatBar(m.name) + allDoneBtn(true) +
       list.map(function (a) { return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start">' + nameBlock(a) + swHtml() + '</div><div class="reps"><input placeholder="time" value="' + esc(have[a.email] || '') + '" data-k="0" inputmode="decimal"></div></div>'; }).join('') +
       nav(nextLabel()) + '<div style="text-align:center;margin-top:10px"><a href="#" id="qt" class="small">Stop workout</a></div>';
     el.scrollTop = 0; bindNav(); bindStrip(); setTimeout(function () { bindHeat(el); }, 0); bindAllDone(el, true);
@@ -765,10 +783,15 @@ function dayMode(ws, withWarmup, resume) {
   function demoBtn(m) {
     return m.video ? '<div style="margin-top:10px"><button class="btn alt sm" id="vid">▶ Watch the team demo</button></div>' : DRILLPIC[m.name] ? '' : '<div class="muted small" style="margin-top:10px">Team demo video coming. A coach can add it in the warmup editor.</div>';
   }
+  function shareWu(m) {
+    var idx = []; steps.forEach(function (s, i) { if (s.wu) idx.push(i); }); wuShare(m.name, idx.indexOf(k) + 1, idx.length);
+    wuWatch(function (o) { var b = $('#wuo', el); if (!b || !document.body.contains(el)) return; b.innerHTML = o.name === m.name ? '' : wuBanner(o, 'Go there'); var g = $('#wugo', b); if (g) g.onclick = function () { var j = steps.findIndex(function (s) { return s.wu && s.wu.name === o.name; }); if (j >= 0) { for (var q = 0; q < j; q++) if (steps[q].wu) wuDone[q] = 1; k = j; draw(true); } }; }, 'day');
+  }
   function drawWu(m) {
+    shareWu(m);
     if (/800|jog/i.test(m.name)) return drawJog(m);
     var firstWork = steps.findIndex(function (s) { return !s.wu; });
-    el.innerHTML = head('Warmup · ' + m.block) + wuStrip() +
+    el.innerHTML = head('Warmup · ' + m.block) + '<div id="wuo"></div>' + wuStrip() +
       '<div class="nm">' + esc(m.name) + '</div><div class="dose">' + esc(m.dose) + '</div>' + drillPic(m.name) + '<div class="cue">' + esc(m.cues) + '</div>' +
       demoBtn(m) +
       '<div class="clock" style="margin-top:auto">' + '<span class="wclk"></span></div>' + nav(nextLabel()) +
@@ -787,8 +810,10 @@ function dayMode(ws, withWarmup, resume) {
   }
   function drawItem(w, i) {
     var it = w.items[i], rs = {}; resultsForItem(w.id, i).forEach(function (r) { rs[r.athlete] = r; });
+    (function () { var ic = itemCount(w, i); wuShare(shortName(it.name), ic.n, ic.of, { wid: w.id, i: i }); })();
+    setTimeout(function () { wuWatch(function (o) { var b = $('#wuo', el); if (!b || !document.body.contains(el)) return; b.innerHTML = (o.wid === w.id && o.i === i) ? '' : wuBanner(o, 'Go there'); var g = $('#wugo', b); if (g) g.onclick = function () { var j = steps.findIndex(function (st) { return o.wid ? st.w && st.w.id === o.wid && st.i === o.i : st.wu && st.wu.name === o.name; }); if (j >= 0) { if (steps[j].w) asked[steps[j].w.id] = 1; refresh(); k = j; draw(true); } }; }, 'day'); }, 0);
     var sec = restSecs(it.rest);
-    el.innerHTML = head(w.title) +
+    el.innerHTML = head(w.title) + '<div id="wuo"></div>' +
       '<div class="nm" style="font-size:22px;margin:4px 0 2px">' + esc(shortName(it.name)) + '</div>' +
       '<div style="font-weight:800;color:var(--blue2)">' + it.reps + (isBand(it) ? (it.reps > 1 ? ' sets' : ' set') : (it.reps > 1 ? ' reps' : ' rep')) + (itemPct(it) ? ' <span style="color:var(--yellow)">· ' + itemPct(it) + '% effort</span>' : '') + (it.rest ? ' <span class="muted" style="font-weight:400">· rest ' + esc(it.rest) + '</span>' : '') + '</div>' +
       (tgtText(it) ? '<div class="muted small" style="margin-top:2px">' + esc(tgtText(it)) + '</div>' : '') +
@@ -823,7 +848,14 @@ function dayMode(ws, withWarmup, resume) {
   }
   if (resume) { k = resume.k < 0 ? -1 : Math.max(0, Math.min(steps.length - 1, resume.k || 0)); asked = {}; steps.forEach(function (st, j) { if (j < k && st.w) asked[st.w.id] = 1; }); }
   if (!resume) k = -1;
-  if (!tookAtt && date === t && !resume) drawAtt(function () { k = -1; draw(); }); else draw();
+  if (jump) { var jj = steps.findIndex(function (st) { return jump.wid ? st.w && st.w.id === jump.wid && st.i === jump.i : st.wu && st.wu.name === jump.name; }); if (jj >= 0) { k = jj; if (steps[jj].w) asked[steps[jj].w.id] = 1; for (var q = 0; q < jj; q++) if (steps[q].wu) wuDone[q] = 1; } }
+  if (!tookAtt && date === t && !resume && !jump) drawAtt(function () { k = -1; draw(); }); else draw();
+}
+function joinCoach(m) {   // open what the other coach is on
+  var tw = D.workouts.filter(function (w) { return w.date === localDay(); }).sort(wSort(1));
+  if (m.wid) { refresh(); return dayMode(tw, true, null, { wid: m.wid, i: m.i }); }
+  dayMode(tw.length ? tw : [], true, null, { name: m.name });
+  if (!tw.length) warmupMode('practice', null, m.name);
 }
 /* Coach: one drill, every athlete who's here, a box per rep. Saves as you type. */
 function liRow(w, i) {
@@ -1109,6 +1141,33 @@ function tiltOn() {
   if (tiltOn.done) return; tiltOn.done = 1;
   function lis() { window.addEventListener('devicemotion', function (e) { var g = e.accelerationIncludingGravity; if (g && g.x != null) TILT = { x: g.x, y: g.y }; }); }
   try { if (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission) DeviceMotionEvent.requestPermission().then(function (s) { if (s === 'granted') lis(); }).catch(function () {}); else lis(); } catch (e) {}
+}
+var WUSEEN = null, WUES = null;   // the other coach's latest warmup position
+function wuShare(name, pos, n, extra) {
+  if (!isCoach() || !TOKEN) return;
+  var o = { k: 'wu', who: lnkCode(D.me.email), name: name, pos: pos, n: n, at: Date.now(), day: localDay() }; if (extra) for (var x in extra) o[x] = extra[x];
+  fetch('https://ntfy.sh/' + lnkTopic() + '-wu', { method: 'POST', body: JSON.stringify(o) }).catch(function () {});
+}
+function wuWatch(cb, key) {   // cb(latest) each time another coach moves; one listener per screen key
+  if (!isCoach()) return;
+  wuWatch.cbs = wuWatch.cbs || {}; wuWatch.cbs[key || 'x'] = cb; if (WUSEEN) cb(WUSEEN);
+  if (WUES) return;
+  try {
+    WUES = new EventSource('https://ntfy.sh/' + lnkTopic() + '-wu/sse?since=20m');
+    WUES.onmessage = function (ev) {
+      var m; try { m = JSON.parse(JSON.parse(ev.data).message); } catch (e) { return; }
+      if (!m || m.k !== 'wu' || m.who === lnkCode(D.me.email) || m.day !== localDay()) return;
+      if (WUSEEN && WUSEEN.at > m.at) return;
+      WUSEEN = m; var cbs = wuWatch.cbs || {}; Object.keys(cbs).forEach(function (k) { try { cbs[k](m); } catch (e) {} });
+    };
+  } catch (e) {}
+}
+function wuAgo(m) { var s = Math.round((Date.now() - m.at) / 1000); return s < 60 ? 'just now' : Math.round(s / 60) + ' min ago'; }
+function wuOther(m) { return m && Date.now() - m.at < 15 * 60000; }   // only show if they moved in the last 15 minutes
+function wuBanner(m, goLabel) {
+  if (!wuOther(m)) return '';
+  var w = m.wid ? workoutById(m.wid) : null, where = m.wid ? (w ? esc(w.title.split(':')[0]) + ' · ' : '') + esc(m.name) : 'warmup · ' + esc(m.name);
+  return '<div class="card" style="display:flex;align-items:center;gap:10px;padding:8px 10px;margin:0 0 8px;border-color:var(--blue)"><div style="flex:1;font-size:14px">👀 <b>' + esc(first(lnkWho(m.who))) + '</b> is on <b>' + where + '</b> <span class="muted small">(' + (m.wid ? (m.n ? m.pos + ' of ' + m.n + ' done · ' : '') : m.pos + ' of ' + m.n + ' · ') + wuAgo(m) + ')</span></div>' + (goLabel ? '<button class="btn sm" id="wugo">' + goLabel + '</button>' : '') + '</div>';
 }
 function timeTrial(opts) {
   opts = opts || {};
@@ -1586,7 +1645,7 @@ function blocks() {
   return out;
 }
 function rWarmups() {
-  var h = '<div class="card"><b>Stretching and warmups happen every single time.</b><div class="muted small" style="margin-top:2px">Tap a block to see its moves. Warmup mode goes through all of it in order.</div>' +
+  var h = '<div id="wuo"></div><div class="card"><b>Stretching and warmups happen every single time.</b><div class="muted small" style="margin-top:2px">Tap a block to see its moves. Warmup mode goes through all of it in order.</div>' +
     (D.me.role === 'parent' ? '' : '<div class="row2" style="margin-top:12px"><button class="btn" data-wm="practice">Start at practice</button><button class="btn alt" data-wm="home">Start on my own</button></div>') + '</div>';
   if (D.me.role === 'athlete') { var wk = weekWarmups(D.me.email); h += '<div class="muted small" style="margin:0 4px 10px">You\'ve done the warmup ' + wk.length + ' time' + (wk.length === 1 ? '' : 's') + ' in the last 7 days (' + wk.filter(function (x) { return x.where === 'home'; }).length + ' on your own).</div>'; }
   blocks().forEach(function (b, bi) {
@@ -1626,9 +1685,10 @@ function moveSheet(order) {
   var m = D.warmups.filter(function (w) { return w.order === order; })[0]; if (!m) return;
   openSheet(m.name, drillPic(m.name) + '<div class="dose" style="color:var(--blue2);font-weight:700;font-size:18px">' + esc(m.dose) + '</div><p style="font-size:16px">' + esc(m.cues) + '</p>' + (m.video || !DRILLPIC[m.name] ? videoHtml(m.video) : '')); animPics();
 }
-function warmupMode(where, resume) {
+function warmupMode(where, resume, jump) {
   var list = D.warmups.slice(), i = 0, started = Date.now(), done = {};
   if (resume) { i = Math.min(resume.i || 0, list.length - 1); started = resume.started || started; done = resume.done || {}; }
+  if (jump) { var ji = list.findIndex(function (x) { return x.name === jump; }); if (ji >= 0) { for (var q = 0; q < ji; q++) done[q] = 1; i = ji; } }
   if (!list.length) return toast('The warmup list is empty.');
   var el = document.createElement('div'); el.className = 'wm'; document.body.appendChild(el);
   var tick = setInterval(function () { var c = $('.clock', el); if (c) c.textContent = clock(Date.now() - started); }, 500);
@@ -1636,16 +1696,20 @@ function warmupMode(where, resume) {
   function draw() {
     RUN = { kind: 'wm', where: where, i: i, started: started, done: done, day: localDay() }; saveRun(); trap();
     var m = list[i], plyo = /plyo|advanced/i.test(m.block);
-    el.innerHTML = '<div class="top"><span>' + (where === 'home' ? 'On my own' : 'At practice') + ' · ' + esc(m.block) + '</span><span>' + (i + 1) + ' of ' + list.length + '</span></div>' +
+    if (where === 'practice') wuShare(m.name, i + 1, list.length);
+    el.innerHTML = '<div class="top" style="align-items:center"><button class="btn alt sm" id="bk">‹ Back</button><span>' + (where === 'home' ? 'On my own' : 'At practice') + ' · ' + esc(m.block) + ' · ' + (i + 1) + ' of ' + list.length + '</span></div>' +
+      '<div id="wuo"></div>' +
       '<div class="bar"><i style="width:' + ((i + 1) / list.length * 100) + '%"></i></div>' +
       '<div class="nm">' + esc(m.name) + '</div><div class="dose">' + esc(m.dose) + '</div>' + drillPic(m.name) + '<div class="cue">' + esc(m.cues) + '</div>' +
       (where === 'home' && plyo ? '<div class="card" style="margin-top:14px;border-color:var(--yellow)">On your own: grass or turf only, and do about half of what you do at practice.</div>' : '') +
       (m.video ? '<div style="margin-top:14px"><button class="btn alt sm" id="vid">▶ Watch the demo</button></div>' : '') +
       '<div class="clock">' + clock(Date.now() - started) + '</div>' +
-      '<div class="row2"><button class="btn alt" id="bk"' + (i ? '' : ' disabled') + '>Back</button><button class="btn" id="nx">' + (i === list.length - 1 ? 'Finish' : 'Done, next') + '</button></div>' +
+      '<div class="row2"><button class="btn alt" id="pv"' + (i ? '' : ' disabled') + '>‹ Prev</button><button class="btn" id="nx">' + (i === list.length - 1 ? 'Finish' : 'Done, next') + '</button></div>' +
       '<div style="text-align:center;margin-top:12px"><a href="#" id="qt" class="small">Stop warmup</a></div>';
     animPics();
-    $('#bk', el).onclick = function () { if (i) { i--; draw(); } };
+    $('#pv', el).onclick = function () { if (i) { i--; draw(); } };
+    $('#bk', el).onclick = function () { clearInterval(tick); el.remove(); render(); };   // leave it running, come back from the bar at the bottom
+    if (where === 'practice') wuWatch(function (o) { var b = $('#wuo', el); if (!b || !document.body.contains(el)) return; b.innerHTML = o.name === list[i].name ? '' : wuBanner(o, 'Go there'); var g = $('#wugo', b); if (g) g.onclick = function () { var ji = list.findIndex(function (x) { return x.name === o.name; }); if (ji >= 0) { for (var q = 0; q < ji; q++) done[q] = 1; i = ji; draw(); } }; }, 'wm');
     $('#nx', el).onclick = function () { done[i] = 1; if (i < list.length - 1) { i++; draw(); } else finish(); };
     $('#qt', el).onclick = function (e) { e.preventDefault(); if (Object.keys(done).length >= 3 && D.me.role === 'athlete') finish(); else close(); };
     var v = $('#vid', el); if (v) v.onclick = function () { moveSheet(m.order); };
