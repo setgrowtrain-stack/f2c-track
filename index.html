@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='2.0.0';
+var BUILD='2.0.1';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1075,9 +1075,9 @@ function lnkOpen(role) {
     if (!m || m.from === LNK.me || (m.id && LNK.seen[m.id])) return; if (m.id) LNK.seen[m.id] = 1;
     LNK.peer = Date.now();
     if (m.k === 'hi' && LNK.role === 'finish' && LNK.state) lnkState(LNK.state);
-    if (m.k === 'state' && LNK.role === 'start') { LNK.fin = m; LNK.finAt = Date.now(); }
+    if (m.k === 'state' && (LNK.role === 'start' || LNK.role === 'split')) { LNK.fin = m; LNK.finAt = Date.now(); }
     if (m.k === 'ping' && LNK.role === 'start') lnkSend({ k: 'pong', id: 'p' + m.id, a: m.a, b: Date.now(), to: m.from });
-    if (m.k === 'pong' && LNK.role === 'finish' && m.to === LNK.me) {
+    if (m.k === 'pong' && (LNK.role === 'finish' || LNK.role === 'split') && m.to === LNK.me) {
       var c = Date.now(), rtt = c - m.a;
       if (LNK.rtt == null || rtt < LNK.rtt || Date.now() - LNK.last > 120000) { LNK.rtt = rtt; LNK.off = m.b - (m.a + c) / 2; LNK.last = Date.now(); }
     }
@@ -1099,6 +1099,7 @@ function lnkListen(k, f) { (LNK.on[k] = LNK.on[k] || []).push(f); }
 function lnkStatus() {
   var alive = Date.now() - LNK.peer < 15000;
   if (LNK.role === 'finish') return LNK.off == null ? (alive ? 'Starter found, syncing clocks…' : 'Looking for the starter phone…') : '🔗 Linked to starter · clocks within ' + Math.max(10, Math.round(LNK.rtt / 2)) + ' ms';
+  if (LNK.role === 'split') return LNK.off == null ? (alive ? 'Syncing clocks with the starter…' : 'Looking for the starter phone…') : '🔗 Linked · clocks within ' + Math.max(10, Math.round(LNK.rtt / 2)) + ' ms';
   return alive ? '🔗 Finish camera connected' : 'Waiting for the finish camera phone…';
 }
 
@@ -1128,7 +1129,7 @@ function timeTrial(opts) {
       (WK ? '<div class="card small" style="margin:6px 0">' + (WK.it.reps > 1 ? '<b>' + WK.it.reps + ' reps</b> · ' : '') + (itemPct(WK.it) ? '<b style="color:var(--yellow)">' + itemPct(WK.it) + '% effort</b> · ' : '') + 'rest ' + esc(WK.it.rest || mmss(WKREST)) + '. Times save to this workout, not to time trials.</div>' : '') +
       '<label' + (WK ? ' style="display:none"' : '') + '>Event</label><div class="seg" id="ev"' + (WK ? ' style="display:none"' : '') + '>' + evs.map(function (e) { return '<button data-v="' + e + '">' + e + '</button>'; }).join('') + '</div>' +
       '<label>Runners per heat</label><div class="seg" id="per" style="display:grid;grid-template-columns:repeat(9,1fr);gap:5px">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button data-n="' + n + '" style="min-width:0;padding:10px 0"' + (n === per() ? ' class="on"' : '') + '>' + n + '</button>'; }).join('') + '</div>' +
-      '<label>Phones</label><div class="seg" id="role"><button data-v="">One phone</button><button data-v="finish">Finish camera</button><button data-v="start">Starter</button></div><div class="small muted" id="roletip" style="margin-top:4px"></div>' +
+      '<label>Phones</label><div class="seg" id="role"><button data-v="">Just this phone</button><button data-v="finish">Finish</button><button data-v="start">Starter</button><button data-v="split">Split</button></div><div class="small muted" id="roletip" style="margin-top:4px"></div>' +
       '<label>Make heats</label><div class="seg" id="seed"><button data-v="time">Group by time</button><button data-v="list">In list order</button></div>' +
       '<div class="small muted" id="seedtip" style="margin-top:4px"></div>' +
       '<label>Who is running?</label><div class="small muted" style="margin:-2px 0 6px">' + (hereM ? (setup.showAll ? 'Everyone on the team' : ath.length + ' here today') + ' · <a href="#" id="hereTg">' + (setup.showAll ? 'Only who\'s here' : 'Show everyone') + '</a>' : 'Attendance isn\'t taken yet, so everyone is listed.') + ' · <a href="#" id="attTT">' + (hereM ? 'Add a late arrival' : 'Take attendance') + '</a></div><div class="row2" style="margin-bottom:6px"><button class="btn alt sm" id="all">Everyone</button><button class="btn alt sm" id="none">Clear</button></div>' +
@@ -1144,10 +1145,10 @@ function timeTrial(opts) {
     $('#x', el).onclick = function (e) { e.preventDefault(); close(); };
     $$('#per button', el).forEach(function (b) { b.onclick = function () { $$('#per button', el).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); setPer(Number(b.dataset.n)); }; });
     var ROLE = LNK.role || '';
-    function roleTip() { $('#roletip', el).textContent = ROLE === 'finish' ? 'This phone films the finish. The other coach picks Starter on their phone. GO on their phone starts the clock here.' : ROLE === 'start' ? 'This phone only starts the clock. The other coach sets up heats and the camera.' : 'This phone does the start and the finish.'; }
+    function roleTip() { $('#roletip', el).textContent = ROLE === 'finish' ? 'This phone films the finish. The other coach picks Starter on their phone. GO on their phone starts the clock here.' : ROLE === 'start' ? 'This phone only starts the clock. The other coach sets up heats and the camera.' : ROLE === 'split' ? 'Stand at the split mark (halfway on a 200). Tap each runner as they pass. Their split goes to the finish phone.' : 'This phone starts the clock and films the finish. Use it when the start and finish are in the same spot, like a 200 on a 200 m track. For a 400 m track, use two phones: Starter at the start, Finish at the line, and Split in the middle if you want splits.'; }
     $$('#role button', el).forEach(function (b) { if (b.dataset.v === ROLE) b.classList.add('on'); b.onclick = function () {
       $$('#role button', el).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); ROLE = b.dataset.v;
-      if (!ROLE) lnkClose(); else if (ROLE === 'start') { lnkOpen('start'); return starter(); } else { lnkOpen('finish'); lnkSync(); }
+      if (!ROLE) lnkClose(); else if (ROLE === 'start') { lnkOpen('start'); return starter(); } else if (ROLE === 'split') { lnkOpen('split'); lnkSync(); return splitter(); } else { lnkOpen('finish'); lnkSync(); }
       roleTip(); }; });
     roleTip();
     var SEED = localStorage.getItem('f2ct-seed') || 'time';
@@ -1174,6 +1175,34 @@ function timeTrial(opts) {
       if (WK) { TT.rep = 1; TT.reps = Math.max(1, Number(WK.it.reps) || 1); TT.order = q.slice(); TT.runs = []; }
       ttSave(); heat();
     };
+  }
+  function splitter() {
+    clearInterval(tick);
+    var g0 = 0, key = '', got = {}, f = null;   // g0: GO on this phone's clock (ms); got: code -> split seconds
+    function sync() { var nf = LNK.fin, nk = nf ? nf.ev + '|' + nf.heat + '|' + (nf.rep || 0) : ''; if (nk !== key) { key = nk; got = {}; g0 = 0; } f = nf; }
+    el.innerHTML = '<div class="top"><a href="#" id="bk">‹ Back</a><b style="color:var(--text)">SPLIT</b><span style="width:52px"></span></div>' +
+      '<div class="card small" id="lst" style="margin:8px 0">' + lnkStatus() + '</div><div id="sp"></div>';
+    function paint() {
+      sync(); var box = $('#sp', el); if (!box) return;
+      var t = g0 ? (Date.now() - g0) / 1000 : 0;
+      box.innerHTML = !f ? '<div class="card"><b style="color:var(--yellow)">⚠ No heat from the finish phone yet.</b></div>' :
+        '<div style="text-align:center"><div class="small muted">' + esc(f.ev) + (f.rep ? ' · REP ' + f.rep : '') + ' · HEAT ' + f.heat + '</div><div style="font-size:44px;font-weight:900;font-variant-numeric:tabular-nums">' + (g0 ? fmtT(t) : 'WAIT FOR GO') + '</div></div>' +
+        '<div class="small muted" style="margin:4px 0 8px">Tap each runner as their chest passes you. Tap again to undo.</div>' +
+        (f.ln || []).map(function (c, i) { if (!c) return ''; var v = got[c];
+          return '<button class="btn wide' + (v != null ? '' : ' alt') + '" data-sp="' + c + '" style="min-height:64px;margin:6px 0;display:flex;justify-content:space-between;align-items:center;font-size:20px"><span>Lane ' + (i + 1) + ' · ' + esc(lnkWho(c)) + '</span><b>' + (v != null ? fmtT(v) : '') + '</b></button>'; }).join('');
+      $$('[data-sp]', box).forEach(function (b) { b.onclick = function () {
+        var c = b.dataset.sp; if (!g0) return toast('Wait for GO.');
+        if (got[c] != null) { delete got[c]; lnkSend({ k: 'split', id: 'x' + Date.now().toString(36) + LNK.me, code: c, t: null, key: key }); }
+        else { got[c] = Math.round((Date.now() - g0) / 10) / 100; lnkSend({ k: 'split', id: 'x' + Date.now().toString(36) + LNK.me, code: c, t: got[c], key: key }); try { navigator.vibrate && navigator.vibrate(40); } catch (e) {} }
+        paint(); }; });
+    }
+    LNK.on.go = []; LNK.on.recall = []; LNK.on.state = [];
+    lnkListen('go', function (m) { g0 = m.t - (LNK.off || 0); got = {}; try { navigator.vibrate && navigator.vibrate(80); } catch (e) {} paint(); });
+    lnkListen('recall', function () { g0 = 0; got = {}; paint(); });
+    lnkListen('state', function () { paint(); });
+    lnkSend({ k: 'hi', id: 'h' + Date.now().toString(36) + LNK.me }); paint();
+    tick = setInterval(function () { var x = $('#lst', el); if (x) x.innerHTML = lnkStatus(); if (g0) { var big = $('#sp div div:nth-child(2)', el); if (big) big.textContent = fmtT((Date.now() - g0) / 1000); } }, 100);
+    $('#bk', el).onclick = function (e) { e.preventDefault(); clearInterval(tick); lnkClose(); setup(); };
   }
   function starter() {
     clearInterval(tick);
@@ -1282,7 +1311,9 @@ function timeTrial(opts) {
         var w = $('#wgo', el); if (w) { w.textContent = off ? '⚠ NOT SYNCED: the starter sent GO for ' + (m.ev || '?') + ' heat ' + (m.heat || '?') + ', this phone is on ' + TT.ev + ' heat ' + (TT.done.length + 1) + '. Check both phones.' : LNK.off == null ? 'GO received (clocks not synced, times may run long)' : 'GO received'; w.style.color = off ? 'var(--red)' : 'var(--green)'; }
         if (off) try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
       });
-      lnkListen('recall', function () { go = 0; XINGS = []; showX(); var w = $('#wgo', el); if (w) w.textContent = 'Recall. Waiting for GO…'; });
+      SPL = {};
+      lnkListen('split', function (m) { var p = D.people.filter(function (a) { return lnkCode(a.email) === m.code; })[0]; if (!p) return; if (m.t == null) delete SPL[p.email]; else SPL[p.email] = m.t; var w = $('#wgo', el); if (w && m.t != null) w.textContent = 'Split ' + first(p.name) + ' ' + fmtT(m.t); });
+      lnkListen('recall', function () { go = 0; XINGS = []; SPL = {}; showX(); var w = $('#wgo', el); if (w) w.textContent = 'Recall. Waiting for GO…'; });
     }
     /* Finish line camera: watch a thin strip of the picture at the red line. When enough of it changes at once (a body), that's a crossing. */
     var lineX = 0.5; try { lineX = Number(localStorage.getItem('f2ct-line')) || 0.5; } catch (e) {}
@@ -1338,7 +1369,7 @@ function timeTrial(opts) {
   }
   /* Finish times from the line camera: the last crossings are the finish (earlier ones are the start or lap 1).
      Coach taps runners in the order they finished; a crossing chip can be switched off if it wasn't a runner. */
-  var order = [];
+  var order = [], SPL = {};
   function finishTimes() {
     var xs = XINGS.filter(function (x) { return x.on; }), n = lanes.filter(Boolean).length, fin = xs.slice(Math.max(0, xs.length - n));
     var out = {}; order.forEach(function (e, i) { var x = fin[Math.min(i, fin.length - 1)]; if (x) out[e] = Math.ceil(x.t * 100) / 100; });
@@ -1357,7 +1388,7 @@ function timeTrial(opts) {
     return '<div class="card" id="fin"><b>Finish times</b><div class="small muted" style="margin:2px 0 6px">Crossings caught (tap one to switch it off if it wasn\'t a runner). The last ' + lanes.filter(Boolean).length + ' are the finish.</div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">' + XINGS.map(function (x, i) { var isF = ft.fin.indexOf(x) >= 0; return '<button class="btn sm ' + (x.on ? (isF ? '' : 'alt') : 'alt') + '" data-x="' + i + '" style="' + (x.on ? '' : 'opacity:.4;text-decoration:line-through') + '">' + fmtT(Math.ceil(x.t * 100) / 100) + '</button>'; }).join('') + '</div>' +
       '<div class="small" style="margin-bottom:6px">Tap the runners <b>in the order they finished</b>:</div>' +
-      lanes.map(function (e) { if (!e) return ''; var k = order.indexOf(e); return '<button class="btn ' + (k >= 0 ? '' : 'alt') + ' wide" data-fo="' + esc(e) + '" style="margin:3px 0;display:flex;justify-content:space-between"><span>' + (k >= 0 ? (k + 1) + '. ' : '') + esc(person(e).name) + '</span>' + goalCmp(e, ft.out[e]) + '</button>'; }).join('') +
+      lanes.map(function (e) { if (!e) return ''; var k = order.indexOf(e); return '<button class="btn ' + (k >= 0 ? '' : 'alt') + ' wide" data-fo="' + esc(e) + '" style="margin:3px 0;display:flex;justify-content:space-between"><span>' + (k >= 0 ? (k + 1) + '. ' : '') + esc(person(e).name) + (SPL[e] != null ? ' <span class="small" style="opacity:.8">split ' + fmtT(SPL[e]) + '</span>' : '') + '</span>' + goalCmp(e, ft.out[e]) + '</button>'; }).join('') +
       (order.length ? '<a href="#" class="small" id="foclr">Start the order over</a>' : '') + '</div>';
   }
   function bindFinish() {
@@ -1374,13 +1405,14 @@ function timeTrial(opts) {
         var old = resultsForItem(WK.w.id, WK.k).filter(function (r) { return r.athlete === e; })[0] || {};
         var vals = String(old.values || '').split(','); while (vals.length < TT.reps) vals.push('');
         vals[TT.rep - 1] = fmtT(out[e]);
-        var rec = { workoutId: WK.w.id, athlete: e, item: WK.k, values: vals.join(','), done: vals.every(function (v) { return v.trim(); }), note: old.note || '' };
+        var nt = String(old.note || ''); if (SPL[e] != null) nt = (nt ? nt + ' · ' : '') + 'Rep ' + TT.rep + ' split ' + fmtT(SPL[e]);
+        var rec = { workoutId: WK.w.id, athlete: e, item: WK.k, values: vals.join(','), done: vals.every(function (v) { return v.trim(); }), note: nt };
         logResultSafe(rec).catch(function (er) { toast('Time for ' + first(person(e).name) + ' not saved: ' + er.message, 4000); });
       });
-      order = []; XINGS = []; return;
+      order = []; XINGS = []; SPL = {}; return;
     }
     Object.keys(out).forEach(function (e) {
-      var mark = out[e].toFixed(2), x = { athlete: e, event: TT.ev, mark: mark, timing: 'video', date: d, meet: 'Time trial (finish line camera)' };
+      var mark = out[e].toFixed(2), x = { athlete: e, event: TT.ev, mark: mark, timing: 'video', date: d, meet: 'Time trial (finish line camera' + (SPL[e] != null ? ', split ' + fmtT(SPL[e]) : '') + ')' };
       authed('logTime', x).then(function (id) { D.times.push({ id: id, date: d, athlete: e, event: TT.ev, mark: mark, timing: 'video', meet: x.meet }); }).catch(function (er) { toast('Time for ' + first(person(e).name) + ' not saved: ' + er.message, 4000); });
     });
     order = []; XINGS = [];
@@ -1428,7 +1460,7 @@ function timeTrial(opts) {
     $('#nx', el).onclick = setup; $('#cl', el).onclick = close;
   }
   var sr = ''; try { sr = localStorage.getItem('f2ct-role') || ''; } catch (e) {}
-  if (sr && !opts.emails) { lnkOpen(sr); if (sr === 'start') return starter(); lnkSync(); }
+  if (sr && !opts.emails) { lnkOpen(sr); if (sr === 'start') return starter(); lnkSync(); if (sr === 'split') return splitter(); }
   setup();
 }
 
