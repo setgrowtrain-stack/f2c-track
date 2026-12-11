@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.7.0';
+var BUILD='1.7.1';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -450,32 +450,40 @@ function dayOverview(tw) {
     tw.map(function (w) { return '<div class="pirow" data-ov="' + esc(w.id) + '"><span class="ic">' + (/^group/i.test(w.title) ? '👥' : '🏃') + '</span><div class="tx"><div class="t">' + esc(w.title) + '</div><div class="s">' + esc(w.items.map(function (it) { return it.name; }).join(' · ')) + '</div></div><span class="chev">›</span></div>'; }).join('') + '</div>';
 }
 function wSort(dir) { var k = {}; D.workouts.forEach(function (w, i) { k[w.id] = i; }); return function (a, b) { return a.date !== b.date ? (a.date < b.date ? -dir : dir) : k[a.id] - k[b.id]; }; }
+var WDAY = null;   // the day picked on the Workouts tab (null = today); not saved, so the tab always opens on today
+function dayPicker(list, sel, t) {
+  var ds = {}; list.forEach(function (w) { (ds[w.date] = ds[w.date] || []).push(w.title); });
+  if (!ds[t]) ds[t] = [];
+  var dates = Object.keys(ds).sort().reverse();
+  return '<div style="display:flex;gap:8px;align-items:center;margin:8px 0 4px">' +
+    '<select id="wsel" style="flex:1">' + dates.map(function (d) { return '<option value="' + d + '"' + (d === sel ? ' selected' : '') + '>' + (d === t ? 'Today' : esc(niceDay(d)) + (d > t ? ' (coming up)' : '')) + (ds[d].length ? ' · ' + esc(ds[d].length > 1 ? ds[d].length + ' parts' : ds[d][0]) : ' · nothing posted') + '</option>'; }).join('') + '</select>' +
+    (sel !== t ? '<button class="btn alt sm" id="wtoday">Today</button>' : '') + '</div>';
+}
 function rWorkouts() {
-  var t = localDay(), h = '';
+  var t = localDay(), h = '', sel = WDAY || t;
   if (isCoach()) {
-    h += '<div class="row2" style="margin-bottom:6px"><button class="btn" id="ask">✨ Have Claude build it</button><button class="btn alt" id="nw">+ Write my own</button></div>';
-    var rq = (D.requests || []).filter(function (r) { return r.status === 'open' || r.status === 'done'; });
-    if (rq.length) h += '<div class="pilist">' + rq.map(function (r) {
-      var done = r.status === 'done';
-      return '<div class="pirow"' + (done && r.workoutId ? ' data-w="' + esc(r.workoutId) + '"' : ' data-rq="' + esc(r.id) + '"') + '><span class="ic">' + (done ? '✅' : '⏳') + '</span><div class="tx"><div class="t">' + esc(niceDay(r.date)) + ' · ' + esc(r.group) + '</div><div class="s">' + (done ? 'Ready: ' : 'Claude is building it: ') + esc(r.goal) + '</div></div><span class="chev">›</span></div>';
+    var rq = (D.requests || []).filter(function (r) { return r.status === 'open'; });
+    var list = D.workouts.slice();
+    var day = list.filter(function (w) { return w.date === sel; }).sort(wSort(1));
+    h += dayPicker(list, sel, t);
+    if (day.length && sel === t) h += '<div class="card" style="margin-top:8px"><button class="btn wide" id="startDay">▶ Start today\'s workout</button><div class="muted small" style="margin-top:6px">Attendance, the full warmup with the 800 m jog, then every part below in order.</div></div>';
+    h += (day.length ? byDate(day, null) : '<h2>' + (sel === t ? 'Today' : esc(niceDay(sel))) + '</h2>' + '<div class="card muted">Nothing posted for ' + (sel === t ? 'today' : 'this day') + '.</div>');
+    h += '<div class="row2" style="margin-top:12px"><button class="btn alt" id="ask">✨ Have Claude build it</button><button class="btn alt" id="nw">+ Write my own</button></div>';
+    if (rq.length) h += '<div class="pilist" style="margin-top:8px">' + rq.map(function (r) {
+      return '<div class="pirow" data-rq="' + esc(r.id) + '"><span class="ic">⏳</span><div class="tx"><div class="t">' + esc(niceDay(r.date)) + ' · Claude is building it</div><div class="s">' + esc(r.goal || '') + '</div></div><span class="chev">›</span></div>';
     }).join('') + '</div>';
-    var list = D.workouts.slice().sort(wSort(-1));
-    var upcoming = list.filter(function (w) { return w.date >= t; }).sort(wSort(1)), past = list.filter(function (w) { return w.date < t; }).slice(0, 40);
-    var todays = upcoming.filter(function (w) { return w.date === t; });
-    if (todays.length) h += '<div class="card" style="margin-top:8px"><button class="btn wide" id="startDay">▶ Start today\'s workout</button><div class="muted small" style="margin-top:6px">Attendance, the full warmup with the 800 m jog, then every part below in order.</div></div>';
-    h += '<h2>Today and coming up</h2>' + (upcoming.length ? byDate(upcoming, null) : '<div class="card muted">Nothing posted yet.</div>');
-    if (past.length) h += '<h2>Past</h2>' + byDate(past, null);
   } else {
     var e = D.me.email, gs = groupsOf(e);
-    var mine = D.workouts.filter(function (w) { return w.group === 'All' || gs.indexOf(w.group) >= 0; }).sort(wSort(-1));
-    var up = mine.filter(function (w) { return w.date >= t; }).sort(wSort(1)), pa = mine.filter(function (w) { return w.date < t; }).slice(0, 30);
+    var mine = D.workouts.filter(function (w) { return w.group === 'All' || gs.indexOf(w.group) >= 0; });
+    var dd = mine.filter(function (w) { return w.date === sel; }).sort(wSort(1));
     if (!gs.length) h += '<div class="card muted">You aren\'t in an event group yet, so you\'ll only see team-wide workouts. Ask a coach to put you in one.</div>';
-    h += '<h2>Today and coming up</h2>' + (up.length ? byDate(up, e) : '<div class="card muted">Nothing posted yet.</div>');
-    if (pa.length) h += '<h2>Past</h2>' + byDate(pa, e);
+    h += dayPicker(mine, sel, t) + (dd.length ? byDate(dd, e) : '<h2>' + (sel === t ? 'Today' : esc(niceDay(sel))) + '</h2>' + '<div class="card muted">Nothing posted for ' + (sel === t ? 'today' : 'this day') + '.</div>');
   }
   $('#main').innerHTML = h;
   bindCommon();
-  var nw = $('#nw'); if (nw) nw.onclick = function () { workoutEditor({ date: localDay() }); };
+  var ws2 = $('#wsel'); if (ws2) ws2.onchange = function () { WDAY = ws2.value === localDay() ? null : ws2.value; render(); };
+  var wt = $('#wtoday'); if (wt) wt.onclick = function () { WDAY = null; render(); };
+  var nw = $('#nw'); if (nw) nw.onclick = function () { workoutEditor({ date: WDAY || localDay() }); };
   var ask = $('#ask'); if (ask) ask.onclick = askClaude;
   var sd = $('#startDay'); if (sd) sd.onclick = function () { var r = null; try { r = JSON.parse(localStorage.getItem('f2ct-run') || 'null'); } catch (e) {} dayMode(D.workouts.filter(function (w) { return w.date === localDay(); }).sort(wSort(1)), true, r && r.kind === 'day' && r.day === localDay() && r.withWarmup ? r : null); };
   $$('[data-wu]').forEach(function (r) { r.onclick = function () { warmupMode('practice'); }; });
