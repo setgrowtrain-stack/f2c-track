@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.7.3';
+var BUILD='1.7.4';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -353,7 +353,6 @@ function rToday() {
       '<div class="pirow" id="attBtn"><span class="ic">✅</span><div class="tx"><div class="t">Take attendance</div><div class="s">' + (attToday ? attToday + ' of ' + ath.length + ' here today' : 'Not taken yet today') + '</div></div><span class="chev">›</span></div>' +
       '<div class="pirow" id="rdyList"><span class="ic">🩺</span><div class="tx"><div class="t">Daily check</div><div class="s">' + checked + ' of ' + ath.length + ' checked in' + (pains.length ? ' · ' + pains.length + ' pain flag' + (pains.length > 1 ? 's' : '') : '') + '</div></div>' + (pains.length ? '<span class="dot r"></span>' : '') + '<span class="chev">›</span></div>' +
       '<div class="pirow" id="painBtn"><span class="ic">🩹</span><div class="tx"><div class="t">Pain, injury or note</div><div class="s">' + (function () { var n = athletes().filter(function (a) { return recentFlags(a.email).length; }).length; return n ? n + ' athlete' + (n > 1 ? 's' : '') + ' flagged in the last 2 weeks' : 'Log it for any athlete'; })() + '</div></div><span class="chev">›</span></div>' +
-      '<div class="pirow" id="ttBtn"><span class="ic">⏱</span><div class="tx"><div class="t">Time trial</div><div class="s">Lanes, Go button, rest countdown</div></div><span class="chev">›</span></div>' +
       '<div class="pirow" id="newUpd"><span class="ic">📣</span><div class="tx"><div class="t">Post an update</div><div class="s">Athletes and parents see it in the app</div></div><span class="chev">›</span></div>' +
       '<div class="pirow" id="shareApp"><span class="ic">📲</span><div class="tx"><div class="t">Share the app</div><div class="s">QR code for new athletes and parents to scan</div></div><span class="chev">›</span></div>' + '</div>';
     var tw = D.workouts.filter(function (w) { return w.date === t; });
@@ -854,7 +853,8 @@ function bindSw(card) {
 /* Heats: check runners, tap Start: they run on one clock. Check more runners and Start again for a second group on its own clock.
    Each group gets its own Stop all; any runner can still be stopped alone. */
 var HEATS = [], HEATN = 0;
-function heatBar(name) { return '<div class="card" style="padding:8px 10px;margin:0 0 6px;position:sticky;top:0;z-index:2;background:var(--card2)">' + (name ? '<div style="font-weight:800;color:var(--blue);margin-bottom:4px">Timing: ' + esc(shortName(name)) + '</div>' : '') + '<div class="muted small" style="margin-bottom:6px">Check Heat on runners, then Start. Stop each, or Stop all.</div><button class="btn wide" id="heat" disabled>Start</button><div id="heats"></div></div>'; }
+function filmEvent(name) { var m = /(\d{2,4})\s*m\b/i.exec(name || ''); return m ? m[1] + 'm' : ''; }
+function heatBar(name) { return '<div class="card" style="padding:8px 10px;margin:0 0 6px;position:sticky;top:0;z-index:2;background:var(--card2)">' + (name ? '<div style="font-weight:800;color:var(--blue);margin-bottom:4px">Timing: ' + esc(shortName(name)) + '</div>' : '') + '<div class="muted small" style="margin-bottom:6px">Check Heat on runners, then Start. Stop each, or Stop all.</div><div style="display:flex;gap:6px"><button class="btn" id="heat" style="flex:1" disabled>Start</button><button class="btn alt" data-film="' + esc(filmEvent(name)) + '" style="flex:0 0 auto">🎥 Film a heat</button></div><div id="heats"></div></div>'; }
 function bindHeat(root) {
   var hb = $('#heat', root), box = $('#heats', root); if (!hb) return;
   var cards = $$('[data-a]', root).filter(function (c) { return c._swStart; }), byEm = {};
@@ -876,6 +876,10 @@ function bindHeat(root) {
     if (mine.length && !iv) iv = setInterval(ui, 200); else if (!mine.length && iv) { clearInterval(iv); iv = null; }
   }
   cards.forEach(function (c) { c._heatUi = ui; var h = $('[data-heat]', c); if (h) h.onchange = ui; });
+  var fb = $('[data-film]', root); if (fb) fb.onclick = function () {
+    var ps = picked(), ems = (ps.length ? ps : cards).map(function (c) { return c.dataset.a; });
+    timeTrial({ ev: fb.dataset.film || '', emails: ems });
+  };
   hb.onclick = function () {
     var now = performance.now(), ps = picked(); if (!ps.length) return;
     if (!HEATS.length) HEATN = 0; var h = { n: ++HEATN, t0: now, ems: [] };
@@ -1031,21 +1035,24 @@ function ttNeeds(email, ev) {   // seconds of rest still needed before this athl
 }
 function mmss(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2); }
 function fmtT(sec) { return sec >= 60 ? Math.floor(sec / 60) + ':' + ('0' + (sec % 60).toFixed(2)).slice(-5) : sec.toFixed(2); }
-function timeTrial() {
+function timeTrial(opts) {
+  opts = opts || {};
   ttLoad();
   var el = document.createElement('div'); el.className = 'wm'; el.id = 'tt'; el.style.overflow = 'auto'; document.body.appendChild(el);
   var tick = null, go = 0, lanes = [null, null, null], marks = [null, null, null];
   function close() { clearInterval(tick); camOff(); el.remove(); refresh(); }
   function setup() {
-    var ath = athletes();
-    el.innerHTML = '<div class="top"><b style="color:var(--text)">TIME TRIAL</b><a href="#" id="x">Close</a></div>' +
-      '<label>Event</label><div class="seg" id="ev">' + ['100m', '200m', '400m', '60m'].map(function (e) { return '<button data-v="' + e + '">' + e + '</button>'; }).join('') + '</div>' +
+    var ath = athletes(), evs = ['100m', '200m', '400m', '60m'];
+    if (opts.ev && evs.indexOf(opts.ev) < 0) evs.push(opts.ev);
+    if (opts.emails) ath = opts.emails.map(person).filter(Boolean).concat(ath.filter(function (a) { return opts.emails.indexOf(a.email) < 0; }));
+    el.innerHTML = '<div class="top"><b style="color:var(--text)">FILM A HEAT</b><a href="#" id="x">Close</a></div>' +
+      '<label>Event</label><div class="seg" id="ev">' + evs.map(function (e) { return '<button data-v="' + e + '">' + e + '</button>'; }).join('') + '</div>' +
       '<label>Who is running? (in running order)</label><div class="row2" style="margin-bottom:6px"><button class="btn alt sm" id="all">Everyone</button><button class="btn alt sm" id="none">Clear</button></div>' +
-      '<div id="who">' + ath.map(function (a) { return '<label class="chk" style="margin:4px 0"><input type="checkbox" data-e="' + esc(a.email) + '" checked> ' + esc(a.name) + ' <span data-lt="' + esc(a.email) + '" style="margin-left:auto"></span></label>'; }).join('') + '</div>' +
+      '<div id="who">' + ath.map(function (a) { return '<label class="chk" style="margin:4px 0"><input type="checkbox" data-e="' + esc(a.email) + '"' + (!opts.emails || opts.emails.indexOf(a.email) >= 0 ? ' checked' : '') + '> ' + esc(a.name) + ' <span data-lt="' + esc(a.email) + '" style="margin-left:auto"></span></label>'; }).join('') + '</div>' +
       (ath.length ? '' : '<p class="muted">Add athletes in the Team tab first.</p>') +
       '<div class="card" style="margin-top:10px"><b>Coach notes</b><div class="small muted" style="margin-top:4px">Tap GO as you say "Go". The camera records with the clock on every frame. Point it across the finish cone and keep the cone in the picture; Each time is read from the frame where the chest crosses. Tap Stop after the last runner. A tripod or something steady to lean on helps.<br>Rest: a rerun of the same 100 needs 6 minutes, a 200 needs 10, and moving from the 100 to the 200 needs 10. The app counts this for you.</div></div>' +
       '<div style="margin-top:10px"><button class="btn wide" id="start">Start heats</button></div>';
-    var ev = (TT && TT.ev) || '100m';
+    var ev = opts.ev || (TT && TT.ev) || '100m';
     function showLt() { $$('[data-lt]', el).forEach(function (sp) { sp.innerHTML = trialStatHtml(sp.dataset.lt, ev); }); }
     $$('#ev button', el).forEach(function (b) { if (b.dataset.v === ev) b.classList.add('on'); b.onclick = function () { $$('#ev button', el).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); ev = b.dataset.v; showLt(); }; });
     showLt();
