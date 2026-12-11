@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.8.3';
+var BUILD='1.8.4';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1051,15 +1051,17 @@ function timeTrial(opts) {
     var ath = athletes(), evs = ['60m', '100m', '200m', '400m', '800m'];
     if (opts.ev && evs.indexOf(opts.ev) < 0) evs.push(opts.ev);
     if (opts.emails) ath = opts.emails.map(person).filter(Boolean).concat(ath.filter(function (a) { return opts.emails.indexOf(a.email) < 0; }));
-    el.innerHTML = '<div class="top"><b style="color:var(--text)">' + (opts.emails ? 'FILM A HEAT' : 'TIME TRIALS') + '</b><a href="#" id="x">Close</a></div>' +
+    el.innerHTML = '<div class="top"><a href="#" id="x">‹ Back</a><b style="color:var(--text)">' + (opts.emails ? 'FILM A HEAT' : 'TIME TRIALS') + '</b><span style="width:52px"></span></div>' +
+      '<div style="position:sticky;top:-1px;z-index:2;background:var(--bg);padding:2px 0 8px;display:flex;gap:8px">' +
+      (TT && TT.queue && TT.queue.length && !opts.emails ? '<button class="btn" id="resume" style="flex:1">Continue (' + TT.queue.length + ' left)</button>' : '') +
+      '<button class="btn' + (TT && TT.queue && TT.queue.length && !opts.emails ? ' alt' : '') + '" id="start" style="flex:1">Start heats</button></div>' +
       '<label>Event</label><div class="seg" id="ev">' + evs.map(function (e) { return '<button data-v="' + e + '">' + e + '</button>'; }).join('') + '</div>' +
       '<label>Runners per heat</label><div class="seg" id="per" style="display:grid;grid-template-columns:repeat(9,1fr);gap:5px">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button data-n="' + n + '" style="min-width:0;padding:10px 0"' + (n === per() ? ' class="on"' : '') + '>' + n + '</button>'; }).join('') + '</div>' +
       '<label>Who is running? (in running order)</label><div class="row2" style="margin-bottom:6px"><button class="btn alt sm" id="all">Everyone</button><button class="btn alt sm" id="none">Clear</button></div>' +
       '<div id="who">' + ath.map(function (a) { return '<div class="ttr"><label class="chk"><input type="checkbox" data-e="' + esc(a.email) + '"' + (!opts.emails || opts.emails.indexOf(a.email) >= 0 ? ' checked' : '') + '> ' + esc(a.name) + '</label><div data-lt="' + esc(a.email) + '"></div></div>'; }).join('') + '</div>' +
       (ath.length ? '' : '<p class="muted">Add athletes in the Team tab first.</p>') +
       '<div class="card" style="margin-top:10px"><b>Coach notes</b><div class="small muted" style="margin-top:4px">Tap GO as you say "Go". The camera records with the clock on every frame. Point it across the finish cone and keep the cone in the picture; Each time is read from the frame where the chest crosses. Tap Stop after the last runner. A tripod or something steady to lean on helps.<br>Rest: a rerun of the same 100 needs 6 minutes, a 200 needs 10, a 400 or 800 needs 60, and switching events needs 10. The app counts this for you.</div></div>' +
-      '' + (TT && TT.queue && TT.queue.length && !opts.emails ? '<div style="margin-top:10px"><button class="btn wide" id="resume">Continue heats (' + TT.queue.length + ' to go)</button></div>' : '') +
-      '<div style="margin-top:10px"><button class="btn wide' + (TT && TT.queue && TT.queue.length && !opts.emails ? ' alt' : '') + '" id="start">Start heats</button></div>' +
+      '' +
       (TT && TT.runs && TT.runs.length ? '<div style="text-align:center;margin-top:10px"><a href="#" class="small" id="ttclr">Clear today\'s heats on this phone (for tests)</a></div>' : '');
     var ev = opts.ev || (TT && TT.ev) || '100m';
     function showLt() { $$('[data-lt]', el).forEach(function (sp) { sp.innerHTML = trialStatHtml(sp.dataset.lt, ev); }); }
