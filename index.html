@@ -1588,7 +1588,7 @@ function timeTrial(opts) {
   }
   function bindFinish() {
     var box = $('#fin', el); if (!box) return;
-    function redraw() { if (!box.parentNode) return; box.outerHTML = finishHtml(); bindFinish(); }
+    function redraw() { if (redraw.busy) return; var cur = $('#fin', el); if (!cur) return; redraw.busy = 1; var h = finishHtml(); var tmp = document.createElement('div'); tmp.innerHTML = h; try { cur.replaceWith(tmp.firstChild); } catch (e) {} redraw.busy = 0; bindFinish(); }
     $$('[data-x]', box).forEach(function (b) { b.onclick = function () { var x = XINGS[Number(b.dataset.x)]; x.on = !x.on; redraw(); }; });
     $$('[data-fo]', box).forEach(function (b) { b.onclick = function () { var e = b.dataset.fo, k = order.indexOf(e); if (k >= 0) order.splice(k, 1); else order.push(e); redraw(); }; });
     var c = $('#foclr', box); if (c) c.onclick = function (ev) { ev.preventDefault(); order = []; redraw(); };
