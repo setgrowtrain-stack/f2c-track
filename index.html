@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='2.0.7';
+var BUILD='2.0.8';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1409,7 +1409,7 @@ function timeTrial(opts) {
       '<div style="display:flex;align-items:center;justify-content:space-between;margin:8px 0"><span class="small muted">Lane 1 is the inside lane.</span><span style="display:flex;align-items:center;gap:8px"><span class="small muted">Per heat</span><button class="btn alt sm" id="pm" style="width:40px">−</button><b style="font-size:18px;min-width:16px;text-align:center">' + per() + '</b><button class="btn alt sm" id="pp" style="width:40px">+</button></span></div>' + idx().map(laneSel).join('') +
       '<div class="card small" id="tip" style="margin-top:4px"></div>' +
       (LNK.role === 'finish' ? '<div class="card small" id="lst" style="margin-top:4px">' + lnkStatus() + '</div>' : '') +
-      '<div style="position:sticky;bottom:0;z-index:3;background:var(--bg);padding:8px 0 4px"><button class="btn wide" id="go" style="min-height:72px;font-size:' + (LNK.role === 'finish' ? '22' : '30') + 'px;font-weight:900">' + (LNK.role === 'finish' ? 'CAMERA ON · WAIT FOR GO' : 'GO') + '</button></div>' +
+      '<div style="position:sticky;bottom:0;z-index:3;background:var(--bg);padding:8px 0 4px"><button class="btn wide" id="go" style="min-height:72px;font-size:' + (LNK.role === 'finish' ? '22' : '30') + 'px;font-weight:900">' + (LNK.role === 'finish' ? 'CAMERA ON · WAIT FOR GO' : '📷 CAMERA ON') + '</button></div>' +
       '<button class="btn alt wide" id="nt" style="margin-top:10px">✓ They ran it, no time</button>' +
       '<div class="row2" style="margin-top:8px"><button class="btn alt sm" id="sw">Switch event</button><button class="btn alt sm" id="end">End trials</button></div>';
     function refreshRest() {
@@ -1461,20 +1461,23 @@ function timeTrial(opts) {
   function run() {
     clearInterval(tick);
     var started = Date.now();
-    el.innerHTML = '<div class="top"><b style="color:var(--text)">' + esc(TT.ev) + ' · RUNNING</b><a href="#" id="ab">False start / restart</a></div>' +
+    el.innerHTML = '<div class="top"><b style="color:var(--text)">' + esc(TT.ev) + ' · HEAT ' + (TT.done.length + 1) + '</b><a href="#" id="ab">False start / restart</a></div>' +
       '<div style="position:relative;margin:8px 0"><canvas id="cv" style="width:100%;border-radius:12px;background:#000;display:block"></canvas><div id="recdot" class="small" style="position:absolute;top:8px;right:10px;color:#f05252;font-weight:700"></div></div>' +
-      '<div style="position:sticky;bottom:0;z-index:3;background:var(--bg);padding:4px 0"><button class="btn red wide" id="stop" style="min-height:60px;font-size:24px;font-weight:900">STOP</button></div>' +
+      '<div style="position:sticky;bottom:0;z-index:3;background:var(--bg);padding:4px 0"><button class="btn ' + (LNK.role === 'finish' ? 'red' : '') + ' wide" id="stop" style="min-height:60px;font-size:24px;font-weight:900">' + (LNK.role === 'finish' ? 'STOP' : 'GO') + '</button></div>' +
       (LNK.role === 'finish' ? '<div class="card small" id="wgo" style="margin:4px 0;font-weight:700;color:var(--yellow)">Waiting for GO from the starter…</div>' : '') +
       '<div class="small" id="xlist" style="margin:2px 0 4px;min-height:18px"></div>' +
-      '<div class="small muted">Tap the picture to put the red line on the finish cone. Every time a runner breaks the line, the time is caught. Tap Stop after the last runner crosses.</div>' +
+      '<div class="small muted">' + (LNK.role === 'finish' ? '' : 'Line up the red line first: tap the picture right on the finish cone. Then tap GO as you say "Go". ') + 'Every time a runner breaks the line, the time is caught. Tap Stop after the last runner crosses.</div>' +
       '<button class="btn alt sm wide" id="ldir" style="margin-top:8px"></button>';
     var cv = $('#cv', el), ctx = cv.getContext('2d'), vid = document.createElement('video');
     vid.muted = true; vid.playsInline = true;
     var names = lanes.map(function (e, i) { return e ? 'L' + (i + 1) + ' ' + first(person(e).name) : ''; }).filter(String).join('   ');
     var linked = LNK.role === 'finish';
-    go = linked ? 0 : performance.now();
+    go = 0;   // camera and line come up first; the clock starts on GO
+    function startNow() {
+    go = performance.now(); started = Date.now(); XINGS = []; showX();
     if (LNK.role === 'both') { var gt = Date.now(), gid = 'g' + gt.toString(36) + LNK.me; lnkState({ ev: TT.ev, heat: TT.done.length + 1, armed: true, lanes: lanes.slice(), wk: WK ? WK.w.id + '|' + WK.k : '', rep: WK ? TT.rep : 0 }); lnkSend({ k: 'go', id: gid, t: gt, ev: TT.ev, heat: TT.done.length + 1 }); setTimeout(function () { lnkSend({ k: 'go', id: gid, t: gt, ev: TT.ev, heat: TT.done.length + 1 }); }, 400);
       SPL = {}; LNK.on.split = []; lnkListen('split', function (m) { var p = D.people.filter(function (a) { return lnkCode(a.email) === m.code; })[0]; if (!p) return; if (m.t == null) delete SPL[p.email]; else SPL[p.email] = m.t; }); }
+    }
     if (linked) {
       LNK.on.go = []; LNK.on.recall = [];
       lnkState({ ev: TT.ev, heat: TT.done.length + 1, armed: true, lanes: lanes.slice(), wk: WK ? WK.w.id + '|' + WK.k : '', rep: WK ? TT.rep : 0 });
@@ -1534,7 +1537,7 @@ function timeTrial(opts) {
       } else { cv.width = 640; cv.height = 360; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); }
       var fs = Math.round(cv.height / 9);
       ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, 0, cv.width, fs * 1.7);
-      ctx.fillStyle = '#5ccfe9'; ctx.font = '800 ' + fs + 'px Arial'; ctx.textBaseline = 'top'; ctx.fillText(go ? fmtT(t) : 'WAIT FOR GO', fs * 0.3, fs * 0.15);
+      ctx.fillStyle = '#5ccfe9'; ctx.font = '800 ' + fs + 'px Arial'; ctx.textBaseline = 'top'; ctx.fillText(go ? fmtT(t) : (LNK.role === 'finish' ? 'WAIT FOR GO' : 'READY'), fs * 0.3, fs * 0.15);
       ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.round(fs * 0.42) + 'px Arial'; ctx.fillText(TT.ev + ' heat ' + (TT.done.length + 1) + '   ' + names, fs * 0.3, fs * 1.18);
       raf = requestAnimationFrame(draw);
     }
@@ -1549,7 +1552,9 @@ function timeTrial(opts) {
       rec.start(500); $('#recdot', el).textContent = '● REC';
     }).catch(function (e) { $('#recdot', el).textContent = 'No camera: ' + e.message; });
     $('#ab', el).onclick = function (e) { e.preventDefault(); if (LNK.role === 'both') lnkSend({ k: 'recall', id: 'r' + Date.now().toString(36) + LNK.me }); stopRec(function () { chunks = []; heat(); }); };
-    $('#stop', el).onclick = function () { var end = go ? (performance.now() - go) / 1000 : 0; stopRec(function (blob) { review(started, blob, end); }); };
+    $('#stop', el).onclick = function () {
+      if (!go && LNK.role !== 'finish') { var sb = this; startNow(); tiltOn(); sb.textContent = 'STOP'; sb.classList.add('red'); try { navigator.vibrate && navigator.vibrate(60); } catch (e) {} return; }
+      var end = go ? (performance.now() - go) / 1000 : 0; stopRec(function (blob) { review(started, blob, end); }); };
   }
   function stopRec(cb) {
     cancelAnimationFrame(raf);
