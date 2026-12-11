@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.9.6';
+var BUILD='1.9.7';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1068,7 +1068,9 @@ function lnkOpen(role) {
 }
 function lnkClose() { if (LNK.es) LNK.es.close(); LNK.es = null; LNK.role = ''; LNK.on = {}; LNK.off = null; LNK.rtt = null; try { localStorage.removeItem('f2ct-role'); } catch (e) {} }
 function lnkSync(n) { n = n || 5; for (var i = 0; i < n; i++) setTimeout(function () { lnkSend({ k: 'ping', id: Math.random().toString(36).slice(2), a: Date.now() }); }, i * 700); }
-function lnkState(o) { LNK.state = o; if (LNK.role === 'finish') lnkSend({ k: 'state', id: 's' + Date.now().toString(36) + LNK.me, ev: o.ev, heat: o.heat, armed: !!o.armed }); }
+function lnkCode(e) { var h = 5381, x = String(e || ''); for (var i = 0; i < x.length; i++) h = ((h * 33) ^ x.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+function lnkWho(code) { var p = D.people.filter(function (a) { return lnkCode(a.email) === code; })[0]; return p ? p.name : '?'; }
+function lnkState(o) { LNK.state = o; if (LNK.role === 'finish') lnkSend({ k: 'state', id: 's' + Date.now().toString(36) + LNK.me, ev: o.ev, heat: o.heat, armed: !!o.armed, ln: (o.lanes || []).map(function (e) { return e ? lnkCode(e) : ''; }) }); }
 function lnkListen(k, f) { (LNK.on[k] = LNK.on[k] || []).push(f); }
 function lnkStatus() {
   var alive = Date.now() - LNK.peer < 15000;
@@ -1157,6 +1159,7 @@ function timeTrial(opts) {
       var f = LNK.fin, box = $('#fst', el); if (!box) return;
       if (!f) { box.innerHTML = '<b style="color:var(--yellow)">⚠ No heat from the finish camera yet.</b><div class="small muted">Have the finish phone open the heat.</div>'; return; }
       box.innerHTML = '<div class="small muted">Finish camera is on</div><div style="font-size:26px;font-weight:900">' + esc(f.ev) + ' · HEAT ' + f.heat + '</div>' +
+        ((f.ln || []).some(Boolean) ? '<div style="text-align:left;margin:8px 0">' + f.ln.map(function (c, i) { return c ? '<div style="display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:18px"><b style="width:64px;color:var(--dim)">Lane ' + (i + 1) + '</b><b>' + esc(lnkWho(c)) + '</b></div>' : ''; }).join('') + '</div>' : '') +
         (f.armed ? '<div style="color:var(--green);font-weight:700">Camera on, ready for GO</div>' : '<div style="color:var(--yellow);font-weight:700">⚠ Camera not on yet. Wait for it.</div>');
     }
     lnkSend({ k: 'hi', id: 'h' + Date.now().toString(36) + LNK.me }); fst();
@@ -1202,7 +1205,7 @@ function timeTrial(opts) {
       $('#tip', el).innerHTML = waits.length ? '⏳ Hold this heat <b>' + mmss(Math.max.apply(null, waits)) + '</b> so everyone in it is rested. Or swap in someone who is ready.' :
         '✅ Everyone in this heat is rested. Line them up and go.' + (later.length ? ' <span class="muted">' + later.length + ' later in line still resting.</span>' : '');
     }
-    $$('[data-l]', el).forEach(function (s) { s.onchange = function () { lanes[Number(s.dataset.l)] = s.value || null; refreshRest(); }; });
+    $$('[data-l]', el).forEach(function (s) { s.onchange = function () { lanes[Number(s.dataset.l)] = s.value || null; refreshRest(); if (LNK.role === 'finish') lnkState({ ev: TT.ev, heat: TT.done.length + 1, armed: false, lanes: lanes.slice() }); }; });
     refreshRest(); tick = setInterval(refreshRest, 1000);
     camOn().catch(function () {});   // ask for the camera now so Go starts recording instantly
     $('#go', el).onclick = function () { if (!lanes.some(Boolean)) return toast('Put someone in a lane.'); run(); };
@@ -1210,7 +1213,7 @@ function timeTrial(opts) {
     $('#pm', el).onclick = function () { setPer(per() - 1); heat(); };
     $('#pp', el).onclick = function () { setPer(per() + 1); heat(); };
     $('#bkl', el).onclick = function (e) { e.preventDefault(); clearInterval(tick); setup(); };
-    if (LNK.role === 'finish') lnkState({ ev: TT.ev, heat: TT.done.length + 1, armed: false });
+    if (LNK.role === 'finish') lnkState({ ev: TT.ev, heat: TT.done.length + 1, armed: false, lanes: lanes.slice() });
     if (LNK.role === 'finish') { if (LNK.off == null || Date.now() - LNK.last > 120000) lnkSync(); var lt = setInterval(function () { var x = $('#lst', el); if (!x) return clearInterval(lt); x.innerHTML = lnkStatus(); }, 1000); }
     $('#end', el).onclick = function () { clearInterval(tick); finished(); };
   }
@@ -1238,7 +1241,7 @@ function timeTrial(opts) {
     go = linked ? 0 : performance.now();
     if (linked) {
       LNK.on.go = []; LNK.on.recall = [];
-      lnkState({ ev: TT.ev, heat: TT.done.length + 1, armed: true });
+      lnkState({ ev: TT.ev, heat: TT.done.length + 1, armed: true, lanes: lanes.slice() });
       lnkListen('go', function (m) {
         if (go) return;
         var off = (m.ev && m.ev !== TT.ev) || (m.heat && m.heat !== TT.done.length + 1);
