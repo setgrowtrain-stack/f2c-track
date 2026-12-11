@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.8.8';
+var BUILD='1.8.9';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -94,6 +94,7 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function
 function localDay(d) { d = d || new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function addDays(s, n) { var d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return localDay(d); }
 function niceDay(s) {
+  if (/^1900-/.test(String(s || ''))) return 'Date unknown';
   var t = localDay(); if (s === t) return 'Today'; if (s === addDays(t, 1)) return 'Tomorrow'; if (s === addDays(t, -1)) return 'Yesterday';
   return new Date(s + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
@@ -1430,18 +1431,20 @@ function timeForm(email) {
     '<label>Event</label><select id="ev">' + EVENTS.map(function (e) { return '<option' + (e === last ? ' selected' : '') + '>' + e + '</option>'; }).join('') + '</select>' +
     '<label id="mkl">Time</label><input id="mk" inputmode="decimal" placeholder="12.45 or 2:14.30">' +
     '<div id="tmg"><label>Timing</label><div class="seg" id="tm"><button data-v="hand" class="on">Hand timed</button><button data-v="FAT">FAT (electronic)</button></div></div>' +
-    '<div class="row2"><div><label>Date</label><input type="date" id="dt" value="' + localDay() + '"></div><div><label>Meet (optional)</label><input id="mt" placeholder="Practice if blank"></div></div>' +
+    '<label class="chk" style="margin-top:12px"><input type="checkbox" id="nod"> Old PR, don\'t know the date</label>' +
+    '<div class="row2" id="dtrow"><div><label>Date</label><input type="date" id="dt" value="' + localDay() + '"></div><div><label>Meet (optional)</label><input id="mt" placeholder="Practice if blank"></div></div>' +
     '<div style="margin-top:14px"><button class="btn wide" id="sv">Save</button></div>', function (bd) {
       var timing = 'hand';
       function sync() { var f = isField($('#ev', bd).value); $('#mkl', bd).textContent = f ? 'Mark (feet-inches like 18-04.5, or meters like 5.60)' : 'Time'; $('#mk', bd).placeholder = f ? '18-04.5' : '12.45 or 2:14.30'; $('#tmg', bd).style.display = f ? 'none' : ''; }
       $('#ev', bd).onchange = sync; sync();
+      $('#nod', bd).onchange = function () { $('#dtrow', bd).style.display = this.checked ? 'none' : ''; };
       $$('#tm button', bd).forEach(function (b) { b.onclick = function () { $$('#tm button', bd).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); timing = b.dataset.v; }; });
       $('#sv', bd).onclick = function () {
         var ev = $('#ev', bd).value, mk = $('#mk', bd).value.trim();
         if (markVal(ev, mk) == null) return toast('That time or mark doesn\'t look right.');
         localStorage.setItem('f2ct-lastev', ev);
         var b = this; b.disabled = true;
-        authed('logTime', { athlete: email, event: ev, mark: mk, timing: isField(ev) ? 'measured' : timing, date: $('#dt', bd).value, meet: $('#mt', bd).value }).then(function () { closeSheet(); toast('Saved.'); refresh(); }).catch(function (e) { fail(e); b.disabled = false; });
+        authed('logTime', { athlete: email, event: ev, mark: mk, timing: isField(ev) ? 'measured' : timing, date: $('#nod', bd).checked ? '1900-01-01' : $('#dt', bd).value, meet: $('#nod', bd).checked ? 'All-time PR (date unknown)' : $('#mt', bd).value }).then(function () { closeSheet(); toast('Saved.'); refresh(); }).catch(function (e) { fail(e); b.disabled = false; });
       };
     });
 }
@@ -1472,7 +1475,7 @@ function trialStat(email, ev) {
   var best = l.slice().sort(function (a, b) { return (tsecs(a.mark) || 1e9) - (tsecs(b.mark) || 1e9); })[0];
   return { last: l[0], best: best };
 }
-function mdShort(d) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return !m ? '' : (d.slice(0, 10) === localDay() ? 'today' : Number(m[2]) + '/' + Number(m[3])); }
+function mdShort(d) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return !m ? '' : m[1] === '1900' ? 'PR' : (d.slice(0, 10) === localDay() ? 'today' : Number(m[2]) + '/' + Number(m[3])); }
 function trialStatHtml(email, ev) {
   var t = trialStat(email, ev);
   if (!t) return '<div class="ts0">No ' + esc(String(ev).replace(/m$/, ' m')) + ' yet</div>';
