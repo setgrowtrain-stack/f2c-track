@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.9.9';
+var BUILD='2.0.0';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -762,18 +762,17 @@ function dayMode(ws, withWarmup, resume) {
     var c = $('[data-wj="' + k + '"]', el), box = $('#wus', el); if (c && box) box.scrollLeft = c.offsetLeft - box.clientWidth / 2 + c.offsetWidth / 2;
   }
   function demoBtn(m) {
-    return '<div style="margin-top:14px">' + (m.video ? '<button class="btn alt sm" id="vid">▶ Watch the team demo</button>' :
-      '<a class="btn alt sm" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=' + encodeURIComponent(m.name + ' track warm up drill') + '">▶ Find a demo video</a>') + '</div>';
+    return m.video ? '<div style="margin-top:10px"><button class="btn alt sm" id="vid">▶ Watch the team demo</button></div>' : DRILLPIC[m.name] ? '' : '<div class="muted small" style="margin-top:10px">Team demo video coming. A coach can add it in the warmup editor.</div>';
   }
   function drawWu(m) {
     if (/800|jog/i.test(m.name)) return drawJog(m);
     var firstWork = steps.findIndex(function (s) { return !s.wu; });
     el.innerHTML = head('Warmup · ' + m.block) + wuStrip() +
-      '<div class="nm">' + esc(m.name) + '</div><div class="dose">' + esc(m.dose) + '</div><div class="cue">' + esc(m.cues) + '</div>' +
+      '<div class="nm">' + esc(m.name) + '</div><div class="dose">' + esc(m.dose) + '</div>' + drillPic(m.name) + '<div class="cue">' + esc(m.cues) + '</div>' +
       demoBtn(m) +
       '<div class="clock" style="margin-top:auto">' + '<span class="wclk"></span></div>' + nav(nextLabel()) +
       '<div style="text-align:center;margin-top:10px">' + (firstWork > 0 ? '<a href="#" id="skip" class="small">Skip the rest of the warmup</a> · ' : '') + '<a href="#" id="qt" class="small">Stop workout</a></div>';
-    el.scrollTop = 0; bindNav(); bindStrip();
+    el.scrollTop = 0; bindNav(); bindStrip(); animPics();
     var v = $('#vid', el); if (v) v.onclick = function () { moveSheet(m.order); };
     var sk = $('#skip', el); if (sk) sk.onclick = function (e) { e.preventDefault(); logWarm(); k = -1; draw(); };
   }
@@ -1461,9 +1460,24 @@ function videoHtml(url) {
   if (gd) return '<div style="position:relative;padding-top:120%"><iframe style="position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:12px" src="https://drive.google.com/file/d/' + gd[1] + '/preview" allow="autoplay"></iframe></div>';
   return '<a class="btn alt wide" href="' + esc(url) + '" target="_blank" rel="noopener">Watch the demo</a>';
 }
+/* Stop-action pictures of the warmup drills (drawn for this app, side view), flipped every 0.7 s. */
+var DRILLPIC = {"Knee hugs": ["knee-hugs", 2], "Toy soldiers": ["toy-soldiers", 2], "Arm swings": ["arm-swings", 4], "Leg swings": ["leg-swings", 2], "Toe walks": ["toe-walks", 2], "Heel walks": ["heel-walks", 2], "Whole foot walk": ["whole-foot-walk", 2], "A stomps": ["a-stomps", 2], "A skips": ["a-skips", 2], "B skips": ["b-skips", 3], "High knees": ["high-knees", 2], "Butt kicks": ["butt-kicks", 2], "A switches": ["a-switches", 2], "Straight legs": ["straight-legs", 2], "High skips": ["high-skips", 2], "Pogos (forward and back)": ["pogos", 2], "Bounds": ["bounds", 2], "800 m jog": ["jog", 2]};
+function drillPic(name) {
+  var d = DRILLPIC[name] || (/800|jog/i.test(name) ? DRILLPIC['800 m jog'] : null); if (!d) return '';
+  var imgs = ''; for (var i = 0; i < d[1]; i++) imgs += '<img src="drills/' + d[0] + '-' + i + '.webp" alt="" style="position:absolute;inset:0;margin:auto;height:100%;opacity:' + (i ? 0 : 1) + '">';
+  return '<div class="dpic" data-n="' + d[1] + '" style="position:relative;height:min(34vh,260px);margin:8px 0;background:radial-gradient(circle at 50% 60%,rgba(92,207,233,.12),transparent 70%);border-radius:14px">' + imgs + '</div>';
+}
+var DPIC_T = null;
+function animPics() {
+  clearInterval(DPIC_T); var f = 0;
+  DPIC_T = setInterval(function () {
+    var boxes = $$('.dpic'); if (!boxes.length) { clearInterval(DPIC_T); return; } f++;
+    boxes.forEach(function (b) { var n = Number(b.dataset.n), k = f % n; $$('img', b).forEach(function (im, i) { im.style.opacity = i === k ? 1 : 0; }); });
+  }, 700);
+}
 function moveSheet(order) {
   var m = D.warmups.filter(function (w) { return w.order === order; })[0]; if (!m) return;
-  openSheet(m.name, '<div class="dose" style="color:var(--blue2);font-weight:700;font-size:18px">' + esc(m.dose) + '</div><p style="font-size:16px">' + esc(m.cues) + '</p>' + videoHtml(m.video));
+  openSheet(m.name, drillPic(m.name) + '<div class="dose" style="color:var(--blue2);font-weight:700;font-size:18px">' + esc(m.dose) + '</div><p style="font-size:16px">' + esc(m.cues) + '</p>' + (m.video || !DRILLPIC[m.name] ? videoHtml(m.video) : '')); animPics();
 }
 function warmupMode(where, resume) {
   var list = D.warmups.slice(), i = 0, started = Date.now(), done = {};
@@ -1477,12 +1491,13 @@ function warmupMode(where, resume) {
     var m = list[i], plyo = /plyo|advanced/i.test(m.block);
     el.innerHTML = '<div class="top"><span>' + (where === 'home' ? 'On my own' : 'At practice') + ' · ' + esc(m.block) + '</span><span>' + (i + 1) + ' of ' + list.length + '</span></div>' +
       '<div class="bar"><i style="width:' + ((i + 1) / list.length * 100) + '%"></i></div>' +
-      '<div class="nm">' + esc(m.name) + '</div><div class="dose">' + esc(m.dose) + '</div><div class="cue">' + esc(m.cues) + '</div>' +
+      '<div class="nm">' + esc(m.name) + '</div><div class="dose">' + esc(m.dose) + '</div>' + drillPic(m.name) + '<div class="cue">' + esc(m.cues) + '</div>' +
       (where === 'home' && plyo ? '<div class="card" style="margin-top:14px;border-color:var(--yellow)">On your own: grass or turf only, and do about half of what you do at practice.</div>' : '') +
       (m.video ? '<div style="margin-top:14px"><button class="btn alt sm" id="vid">▶ Watch the demo</button></div>' : '') +
       '<div class="clock">' + clock(Date.now() - started) + '</div>' +
       '<div class="row2"><button class="btn alt" id="bk"' + (i ? '' : ' disabled') + '>Back</button><button class="btn" id="nx">' + (i === list.length - 1 ? 'Finish' : 'Done, next') + '</button></div>' +
       '<div style="text-align:center;margin-top:12px"><a href="#" id="qt" class="small">Stop warmup</a></div>';
+    animPics();
     $('#bk', el).onclick = function () { if (i) { i--; draw(); } };
     $('#nx', el).onclick = function () { done[i] = 1; if (i < list.length - 1) { i++; draw(); } else finish(); };
     $('#qt', el).onclick = function (e) { e.preventDefault(); if (Object.keys(done).length >= 3 && D.me.role === 'athlete') finish(); else close(); };
