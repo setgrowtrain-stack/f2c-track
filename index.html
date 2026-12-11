@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='2.0.2';
+var BUILD='2.0.3';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1103,6 +1103,12 @@ function lnkStatus() {
   return alive ? '🔗 Finish camera connected' : 'Waiting for the finish camera phone…';
 }
 
+var TILT = null;
+function tiltOn() {
+  if (tiltOn.done) return; tiltOn.done = 1;
+  function lis() { window.addEventListener('devicemotion', function (e) { var g = e.accelerationIncludingGravity; if (g && g.x != null) TILT = { x: g.x, y: g.y }; }); }
+  try { if (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission) DeviceMotionEvent.requestPermission().then(function (s) { if (s === 'granted') lis(); }).catch(function () {}); else lis(); } catch (e) {}
+}
 function timeTrial(opts) {
   opts = opts || {};
   var WK = null;
@@ -1268,7 +1274,7 @@ function timeTrial(opts) {
     $$('[data-l]', el).forEach(function (s) { s.onchange = function () { lanes[Number(s.dataset.l)] = s.value || null; refreshRest(); if (LNK.role === 'finish') lnkState({ ev: TT.ev, heat: TT.done.length + 1, armed: false, lanes: lanes.slice(), wk: WK ? WK.w.id + '|' + WK.k : '', rep: WK ? TT.rep : 0 }); }; });
     refreshRest(); tick = setInterval(refreshRest, 1000);
     camOn().catch(function () {});   // ask for the camera now so Go starts recording instantly
-    $('#go', el).onclick = function () { if (!lanes.some(Boolean)) return toast('Put someone in a lane.'); run(); };
+    $('#go', el).onclick = function () { tiltOn(); if (!lanes.some(Boolean)) return toast('Put someone in a lane.'); run(); };
     $('#sw', el).onclick = function () { clearInterval(tick); setup(); };
     $('#pm', el).onclick = function () { setPer(per() - 1); heat(); };
     $('#pp', el).onclick = function () { setPer(per() + 1); heat(); };
@@ -1317,13 +1323,22 @@ function timeTrial(opts) {
       lnkListen('recall', function () { go = 0; XINGS = []; SPL = {}; showX(); var w = $('#wgo', el); if (w) w.textContent = 'Recall. Waiting for GO…'; });
     }
     /* Finish line camera: watch a thin strip of the picture at the red line. When enough of it changes at once (a body), that's a crossing. */
-    var lineX = 0.5, LDIR = 'v'; try { lineX = Number(localStorage.getItem('f2ct-line')) || 0.5; LDIR = localStorage.getItem('f2ct-ldir') || 'v'; } catch (e) {}
-    /* Phone turned sideways: the app stays upright, so the finish line shows across the picture instead of up and down. */
-    function ldirLabel() { return LDIR === 'h' ? '📱 Phone sideways (line goes across)' : '📱 Phone upright (line goes up and down)'; }
+    var lineX = 0.5, LMODE = 'auto', LDIR = 'v'; try { lineX = Number(localStorage.getItem('f2ct-line')) || 0.5; LMODE = localStorage.getItem('f2ct-lmode') || 'auto'; } catch (e) {}
+    /* Turning the phone: if the screen turns with it, the picture stays upright and the line goes up and down.
+       If the screen stays upright (rotation lock on), the picture comes in sideways, so the line goes across.
+       Auto works that out from the screen shape and the phone's tilt sensor. */
+    function autoDir() {
+      if (window.innerWidth > window.innerHeight) return 'v';
+      var g = TILT; return g && Math.abs(g.x) > Math.abs(g.y) * 1.3 && Math.abs(g.x) > 5 ? 'h' : 'v';
+    }
+    function setDir() { var nd = LMODE === 'auto' ? autoDir() : LMODE; if (nd !== LDIR) { LDIR = nd; bg = null; } }
+    function ldirLabel() { return (LMODE === 'auto' ? '🔄 Auto: ' : '📱 ') + (LDIR === 'h' ? 'phone sideways, line goes across' : 'line goes up and down') + (LMODE === 'auto' ? '' : ' (set by hand)'); }
     var sm = document.createElement('canvas'), sx = sm.getContext('2d', { willReadFrequently: true }), SW = 192, SH = 108;
     sm.width = SW; sm.height = SH;
     var bg = null, active = false, lastX = -9, frames = 0; XINGS = [];
-    var ldb = $('#ldir', el); if (ldb) { ldb.textContent = ldirLabel() + ' · tap to switch'; ldb.onclick = function () { LDIR = LDIR === 'h' ? 'v' : 'h'; lineX = 0.5; bg = null; try { localStorage.setItem('f2ct-ldir', LDIR); localStorage.setItem('f2ct-line', lineX); } catch (e) {} ldb.textContent = ldirLabel() + ' · tap to switch'; }; }
+    setDir();
+    var ldb = $('#ldir', el); if (ldb) { ldb.textContent = ldirLabel() + ' · tap to change'; ldb.onclick = function () { LMODE = LMODE === 'auto' ? 'v' : LMODE === 'v' ? 'h' : 'auto'; lineX = 0.5; try { localStorage.setItem('f2ct-lmode', LMODE); localStorage.setItem('f2ct-line', lineX); } catch (e) {} setDir(); ldb.textContent = ldirLabel() + ' · tap to change'; }; }
+    var lastLbl = 0;
     cv.addEventListener('click', function (e) { var r = cv.getBoundingClientRect(); lineX = Math.min(0.97, Math.max(0.03, LDIR === 'h' ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width)); bg = null; try { localStorage.setItem('f2ct-line', lineX); } catch (er) {} });
     function watch(t) {
       sx.drawImage(vid, 0, 0, SW, SH);
@@ -1344,6 +1359,7 @@ function timeTrial(opts) {
       if (vid.videoWidth) {
         if (cv.width !== vid.videoWidth) { cv.width = vid.videoWidth; cv.height = vid.videoHeight; }
         ctx.drawImage(vid, 0, 0, cv.width, cv.height);
+        setDir(); if (performance.now() - lastLbl > 500) { lastLbl = performance.now(); var lb = $('#ldir', el); if (lb) lb.textContent = ldirLabel() + ' · tap to change'; }
         try { watch(t); } catch (e) {}
         ctx.fillStyle = 'rgba(240,82,82,.9)'; if (LDIR === 'h') ctx.fillRect(0, Math.round(lineX * cv.height) - 2, cv.width, 4); else ctx.fillRect(Math.round(lineX * cv.width) - 2, 0, 4, cv.height);
       } else { cv.width = 640; cv.height = 360; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); }
