@@ -78,13 +78,14 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='2.0.4';
+var BUILD='2.0.5';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
 var EVENTS = ['55m', '60m', '100m', '200m', '300m', '400m', '600m', '800m', '1600m', 'Mile', '3200m', '5K XC',
   '55m hurdles', '60m hurdles', '100m hurdles', '110m hurdles', '300m hurdles', '400m hurdles',
   '4x100 split', '4x200 split', '4x400 split', '4x800 split',
+  '60m split', '100m split', '200m split', '300m split', '400m split', '600m split', '800m split',
   'Long jump', 'Triple jump', 'High jump', 'Pole vault', 'Shot put', 'Discus', 'Javelin', 'Other'];
 
 /* ------------------------------------------------------------ helpers */
@@ -1182,33 +1183,124 @@ function timeTrial(opts) {
       ttSave(); heat();
     };
   }
+  /* Line camera used by the Split phone: draws the picture with a red line and calls onX(t) when a body breaks it.
+     Same detection as the finish camera (a thin strip at the line; enough change at once = a crossing). */
+  function lineCam(cv, ldb, lsKey, onX) {
+    var lineX = 0.5, LMODE = 'auto', LDIR = 'v'; try { lineX = Number(localStorage.getItem(lsKey)) || 0.5; LMODE = localStorage.getItem('f2ct-lmode') || 'auto'; } catch (e) {}
+    var sm = document.createElement('canvas'), sx = sm.getContext('2d', { willReadFrequently: true }), SW = 192, SH = 108;
+    sm.width = SW; sm.height = SH;
+    var bg = null, active = false, lastX = -9, frames = 0, lastLbl = 0, ctx = cv.getContext('2d');
+    function autoDir() { if (window.innerWidth > window.innerHeight) return 'v'; var g = TILT; return g && Math.abs(g.x) > Math.abs(g.y) * 1.3 && Math.abs(g.x) > 5 ? 'h' : 'v'; }
+    function setDir() { var nd = LMODE === 'auto' ? autoDir() : LMODE; if (nd !== LDIR) { LDIR = nd; bg = null; } }
+    function lbl() { return (LMODE === 'auto' ? '🔄 Auto: ' : '📱 ') + (LDIR === 'h' ? 'phone sideways, line goes across' : 'line goes up and down') + (LMODE === 'auto' ? '' : ' (set by hand)') + ' · tap to change'; }
+    setDir();
+    if (ldb) { ldb.textContent = lbl(); ldb.onclick = function () { LMODE = LMODE === 'auto' ? 'v' : LMODE === 'v' ? 'h' : 'auto'; lineX = 0.5; try { localStorage.setItem('f2ct-lmode', LMODE); localStorage.setItem(lsKey, lineX); } catch (e) {} setDir(); ldb.textContent = lbl(); }; }
+    cv.addEventListener('click', function (e) { var r = cv.getBoundingClientRect(); lineX = Math.min(0.97, Math.max(0.03, LDIR === 'h' ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width)); bg = null; try { localStorage.setItem(lsKey, lineX); } catch (er) {} });
+    function watch(vid, t, live) {
+      sx.drawImage(vid, 0, 0, SW, SH);
+      var d = LDIR === 'h' ? sx.getImageData(Math.round(SW * 0.075), Math.max(0, Math.round(lineX * SH) - 1), Math.round(SW * 0.85), 3).data
+                           : sx.getImageData(Math.max(0, Math.round(lineX * SW) - 1), Math.round(SH * 0.12), 3, Math.round(SH * 0.85)).data, n = d.length / 4, cur = new Float32Array(n);
+      for (var k = 0; k < n; k++) cur[k] = d[k * 4] * 0.3 + d[k * 4 + 1] * 0.59 + d[k * 4 + 2] * 0.11;
+      frames++;
+      if (!bg || bg.length !== n) { bg = cur; return; }
+      var ch = 0; for (k = 0; k < n; k++) if (Math.abs(cur[k] - bg[k]) > 30) ch++;
+      var frac = ch / n;
+      if (!active && frac > 0.28 && frames > 15 && t - lastX > 0.15) { active = true; lastX = t; if (live && t > 0.5) onX(t); }
+      else if (active && frac < 0.1) active = false;
+      if (!active) for (k = 0; k < n; k++) bg[k] = bg[k] * 0.85 + cur[k] * 0.15;
+    }
+    return function frame(vid, t, live, top, sub) {
+      if (vid.videoWidth) {
+        if (cv.width !== vid.videoWidth) { cv.width = vid.videoWidth; cv.height = vid.videoHeight; }
+        ctx.drawImage(vid, 0, 0, cv.width, cv.height);
+        setDir(); if (ldb && performance.now() - lastLbl > 500) { lastLbl = performance.now(); ldb.textContent = lbl(); }
+        try { watch(vid, t, live); } catch (e) {}
+        ctx.fillStyle = 'rgba(240,82,82,.9)'; if (LDIR === 'h') ctx.fillRect(0, Math.round(lineX * cv.height) - 2, cv.width, 4); else ctx.fillRect(Math.round(lineX * cv.width) - 2, 0, 4, cv.height);
+      } else { cv.width = 640; cv.height = 360; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); }
+      var fs = Math.round(cv.height / 9);
+      ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, 0, cv.width, fs * 1.7);
+      ctx.fillStyle = '#5ccfe9'; ctx.font = '800 ' + fs + 'px Arial'; ctx.textBaseline = 'top'; ctx.fillText(top, fs * 0.3, fs * 0.15);
+      ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.round(fs * 0.42) + 'px Arial'; ctx.fillText(sub, fs * 0.3, fs * 1.18);
+    };
+  }
+  /* Split phone: camera with a red line at the split cone. Each crossing is caught with its time.
+     Tap a runner as they pass: the camera time is used when it caught them (within 2 s), otherwise the tap time.
+     To fix one, tap a crossing time, then the runner. Splits go to the finish phone and save to each athlete's times. */
   function splitter() {
-    clearInterval(tick);
-    var g0 = 0, key = '', got = {}, f = null;   // g0: GO on this phone's clock (ms); got: code -> split seconds
-    function sync() { var nf = LNK.fin, nk = nf ? nf.ev + '|' + nf.heat + '|' + (nf.rep || 0) : ''; if (nk !== key) { key = nk; got = {}; g0 = 0; } f = nf; }
+    clearInterval(tick); tiltOn();
+    var g0 = 0, key = '', got = {}, src = {}, xs = [], pick = -1, f = null, kf = null, saved = {}, sraf = 0;
+    function who(c) { return D.people.filter(function (a) { return lnkCode(a.email) === c; })[0]; }
+    function saveSplits(fr, list, srcs) {   // fr: the heat these splits belong to
+      var codes = Object.keys(list).filter(function (c) { return list[c] != null && saved[fr.key + c] !== list[c]; }); if (!codes.length || !fr.ev) return 0;
+      var it = null; if (fr.wk) { var q = fr.wk.split('|'), w = workoutById(q[0]); it = w && w.items[Number(q[1])]; }
+      var d = localDay(), ev = fr.ev + ' split', n = 0;
+      codes.forEach(function (c) {
+        var p = who(c); if (!p) return; var mark = fmtT(list[c]);
+        var meet = (it ? shortName(it.name) + (fr.rep ? ' rep ' + fr.rep : '') : 'Time trial') + ', heat ' + fr.heat + ' (' + (srcs[c] === 'cam' ? 'split camera' : 'split tap') + ')';
+        saved[fr.key + c] = list[c]; n++;
+        authed('logTime', { athlete: p.email, event: ev, mark: mark, timing: 'hand', date: d, meet: meet })
+          .then(function (id) { D.times.push({ id: id, date: d, athlete: p.email, event: ev, mark: mark, timing: 'hand', meet: meet }); })
+          .catch(function (er) { delete saved[fr.key + c]; toast('Split for ' + first(p.name) + ' not saved: ' + er.message, 4000); });
+      });
+      if (n) toast(n + ' split' + (n === 1 ? '' : 's') + ' saved to the athletes\' times.', 2000);
+      return n;
+    }
+    function sync() {
+      var nf = LNK.fin, nk = nf ? nf.ev + '|' + nf.heat + '|' + (nf.rep || 0) + '|' + (nf.wk || '') : '';
+      if (nk !== key) { if (kf) saveSplits(kf, got, src); key = nk; got = {}; src = {}; xs = []; pick = -1; g0 = 0; kf = nf ? { key: nk, ev: nf.ev, heat: nf.heat, rep: nf.rep, wk: nf.wk } : null; }
+      f = nf;
+    }
+    function send(c) { lnkSend({ k: 'split', id: 'x' + Date.now().toString(36) + LNK.me, code: c, t: got[c] == null ? null : got[c], key: key }); }
+    function setSplit(c, t, s, xi) { xs.forEach(function (x) { if (x.c === c) x.c = null; }); got[c] = t; src[c] = s; if (xi != null && xs[xi]) xs[xi].c = c; send(c); }
+    function clearSplit(c) { xs.forEach(function (x) { if (x.c === c) x.c = null; }); delete got[c]; delete src[c]; send(c); }
     el.innerHTML = '<div class="top"><a href="#" id="bk">‹ Back</a><b style="color:var(--text)">SPLIT</b><span style="width:52px"></span></div>' +
-      '<div class="card small" id="lst" style="margin:8px 0">' + lnkStatus() + '</div><div id="sp"></div>';
+      '<div class="card small" id="lst" style="margin:8px 0">' + lnkStatus() + '</div>' +
+      '<div style="position:relative;margin:4px 0"><canvas id="scv" style="width:100%;border-radius:12px;background:#000;display:block"></canvas><div id="scam" class="small" style="position:absolute;top:8px;right:10px;color:#f05252;font-weight:700"></div></div>' +
+      '<button class="btn alt sm wide" id="sldir" style="margin:4px 0 8px"></button>' +
+      '<div id="sp"></div>' +
+      '<div class="small muted" style="margin-top:8px">Tap the picture to put the red line on your split cone. The camera catches each runner who breaks the line. Tap each runner\'s name as they pass: the camera time is used when it caught them, otherwise your tap time. To fix one, tap a crossing time, then the runner. Splits show on the finish phone and save to each athlete\'s times when the next heat starts, or tap Save splits now.</div>';
+    var cv = $('#scv', el), vid = document.createElement('video'); vid.muted = true; vid.playsInline = true;
+    var frame = lineCam(cv, $('#sldir', el), 'f2ct-sline', function (t) { xs.push({ t: Math.ceil(t * 100) / 100, c: null }); paint(); });
+    function loop() {
+      if (!document.body.contains(cv)) return;
+      var t = g0 ? (Date.now() - g0) / 1000 : 0;
+      frame(vid, t, !!g0, g0 ? fmtT(t) : 'WAIT FOR GO', f ? 'SPLIT · ' + f.ev + (f.rep ? ' rep ' + f.rep : '') + ' heat ' + f.heat + '   ' + (f.ln || []).map(function (c, i) { return c ? 'L' + (i + 1) + ' ' + first(lnkWho(c)) : ''; }).filter(String).join('   ') : 'SPLIT · waiting for the finish phone');
+      sraf = requestAnimationFrame(loop);
+    }
+    loop();
+    camOn().then(function (st) { vid.srcObject = st; return vid.play(); }).catch(function (e) { var s = $('#scam', el); if (s) s.textContent = 'No camera: ' + e.message + '. Tapping still works.'; });
     function paint() {
       sync(); var box = $('#sp', el); if (!box) return;
-      var t = g0 ? (Date.now() - g0) / 1000 : 0;
+      var t = g0 ? (Date.now() - g0) / 1000 : 0, unsaved = Object.keys(got).filter(function (c) { return got[c] != null && saved[key + c] !== got[c]; }).length;
       box.innerHTML = !f ? '<div class="card"><b style="color:var(--yellow)">⚠ No heat from the finish phone yet.</b></div>' :
-        '<div style="text-align:center"><div class="small muted">' + esc(f.ev) + (f.rep ? ' · REP ' + f.rep : '') + ' · HEAT ' + f.heat + '</div><div style="font-size:44px;font-weight:900;font-variant-numeric:tabular-nums">' + (g0 ? fmtT(t) : 'WAIT FOR GO') + '</div></div>' +
-        '<div class="small muted" style="margin:4px 0 8px">Tap each runner as their chest passes you. Tap again to undo.</div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="small muted">' + esc(f.ev) + (f.rep ? ' · REP ' + f.rep : '') + ' · HEAT ' + f.heat + '</span><b id="spclk" style="font-size:30px;font-variant-numeric:tabular-nums">' + (g0 ? fmtT(t) : 'WAIT FOR GO') + '</b></div>' +
+        '<div class="small" style="margin:6px 0 4px"><b style="color:#f05252">Line crossings:</b> ' + (xs.length ? '' : '<span class="muted">none yet</span>') + '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">' + xs.map(function (x, i) { return '<button class="btn sm ' + (i === pick ? '' : 'alt') + '" data-xi="' + i + '" style="' + (x.c ? 'opacity:.55' : '') + (i === pick ? ';outline:2px solid var(--yellow)' : '') + '">' + fmtT(x.t) + (x.c ? ' · ' + esc(first(lnkWho(x.c))) : '') + '</button>'; }).join('') + '</div>' +
+        (pick >= 0 ? '<div class="small" style="color:var(--yellow);margin-bottom:4px">Now tap the runner for ' + fmtT(xs[pick].t) + '.</div>' : '') +
         (f.ln || []).map(function (c, i) { if (!c) return ''; var v = got[c];
-          return '<button class="btn wide' + (v != null ? '' : ' alt') + '" data-sp="' + c + '" style="min-height:64px;margin:6px 0;display:flex;justify-content:space-between;align-items:center;font-size:20px"><span>Lane ' + (i + 1) + ' · ' + esc(lnkWho(c)) + '</span><b>' + (v != null ? fmtT(v) : '') + '</b></button>'; }).join('');
+          return '<button class="btn wide' + (v != null ? '' : ' alt') + '" data-sp="' + c + '" style="min-height:64px;margin:6px 0;display:flex;justify-content:space-between;align-items:center;font-size:20px"><span>Lane ' + (i + 1) + ' · ' + esc(lnkWho(c)) + '</span><b>' + (v != null ? fmtT(v) + ' <span class="small" style="opacity:.8">' + (src[c] === 'cam' ? '📷' : '👆') + (saved[key + c] === v ? ' ✓' : '') + '</span>' : '') + '</b></button>'; }).join('') +
+        (unsaved ? '<button class="btn alt wide" id="spsave" style="margin-top:6px">Save splits now (' + unsaved + ')</button>' : '');
+      $$('[data-xi]', box).forEach(function (b) { b.onclick = function () { var i = Number(b.dataset.xi); pick = pick === i ? -1 : i; paint(); }; });
       $$('[data-sp]', box).forEach(function (b) { b.onclick = function () {
         var c = b.dataset.sp; if (!g0) return toast('Wait for GO.');
-        if (got[c] != null) { delete got[c]; lnkSend({ k: 'split', id: 'x' + Date.now().toString(36) + LNK.me, code: c, t: null, key: key }); }
-        else { got[c] = Math.round((Date.now() - g0) / 10) / 100; lnkSend({ k: 'split', id: 'x' + Date.now().toString(36) + LNK.me, code: c, t: got[c], key: key }); try { navigator.vibrate && navigator.vibrate(40); } catch (e) {} }
+        var now = Math.round((Date.now() - g0) / 10) / 100;
+        if (pick >= 0) { setSplit(c, xs[pick].t, 'cam', pick); pick = -1; }
+        else if (got[c] != null) { if (saved[key + c] === got[c]) toast('Already saved. Delete it on ' + first(lnkWho(c)) + '\'s page if it was wrong.', 3000); clearSplit(c); }
+        else {   // newest free crossing in the last 2 seconds
+          var xi = -1; for (var i = xs.length - 1; i >= 0; i--) { if (!xs[i].c && xs[i].t <= now + 0.3 && xs[i].t >= now - 2) { xi = i; break; } }
+          if (xi >= 0) setSplit(c, xs[xi].t, 'cam', xi); else setSplit(c, now, 'tap', null);
+          try { navigator.vibrate && navigator.vibrate(40); } catch (e) {}
+        }
         paint(); }; });
+      var sv = $('#spsave', box); if (sv) sv.onclick = function () { if (kf) saveSplits(kf, got, src); paint(); };
     }
     LNK.on.go = []; LNK.on.recall = []; LNK.on.state = [];
-    lnkListen('go', function (m) { g0 = m.t - (LNK.off || 0); got = {}; try { navigator.vibrate && navigator.vibrate(80); } catch (e) {} paint(); });
-    lnkListen('recall', function () { g0 = 0; got = {}; paint(); });
+    lnkListen('go', function (m) { sync(); g0 = m.t - (LNK.off || 0); got = {}; src = {}; xs = []; pick = -1; try { navigator.vibrate && navigator.vibrate(80); } catch (e) {} paint(); });
+    lnkListen('recall', function () { g0 = 0; got = {}; src = {}; xs = []; pick = -1; paint(); });
     lnkListen('state', function () { paint(); });
     lnkSend({ k: 'hi', id: 'h' + Date.now().toString(36) + LNK.me }); paint();
-    tick = setInterval(function () { var x = $('#lst', el); if (x) x.innerHTML = lnkStatus(); if (g0) { var big = $('#sp div div:nth-child(2)', el); if (big) big.textContent = fmtT((Date.now() - g0) / 1000); } }, 100);
-    $('#bk', el).onclick = function (e) { e.preventDefault(); clearInterval(tick); lnkClose(); setup(); };
+    tick = setInterval(function () { var x = $('#lst', el); if (x) x.innerHTML = lnkStatus(); if (g0) { var big = $('#spclk', el); if (big) big.textContent = fmtT((Date.now() - g0) / 1000); } }, 100);
+    $('#bk', el).onclick = function (e) { e.preventDefault(); if (kf) saveSplits(kf, got, src); clearInterval(tick); cancelAnimationFrame(sraf); camOff(); lnkClose(); setup(); };
   }
   function starter() {
     clearInterval(tick);
