@@ -52,7 +52,7 @@ nav button .badge{position:absolute;top:5px;left:55%;background:var(--red);color
 .sheet .bd{overflow:auto;padding:10px 12px calc(18px + env(safe-area-inset-bottom))}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));background:#08101d;color:#fff;border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:40;font-size:14px;max-width:90%}
 .reps{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.reps input{width:76px;text-align:center;padding:9px 4px}
-.chk{display:flex;align-items:center;gap:8px;font-size:15px;margin:8px 0}.chk input{width:22px;height:22px;accent-color:var(--blue)}
+.chk{display:flex;align-items:center;gap:8px;font-size:15px;margin:8px 0}.ts{display:flex;gap:8px}.ts>div{flex:1;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:7px 10px;min-width:0}.ts .k{font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}.ts .v{font-size:20px;font-weight:900;line-height:1.15;color:var(--text)}.ts .bt .v{color:var(--blue2)}.ts .d{font-size:11px;color:var(--dim)}.ts .pr{display:inline-block;margin-left:6px;font-size:10px;font-weight:800;padding:1px 6px;border-radius:6px;background:var(--blue);color:#fff;vertical-align:middle}.ts0{font-size:13px;color:var(--dim);background:var(--card2);border:1px dashed var(--line);border-radius:12px;padding:8px 10px}.ttr{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0}.ttr .chk{margin:0 0 8px;font-weight:700}.chk input{width:22px;height:22px;accent-color:var(--blue)}
 .seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1;min-width:44px;background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:8px 4px;font-size:14px}
 .seg button.on{background:var(--blue);border-color:var(--blue);color:var(--on);font-weight:700}
 .big{font-size:30px;font-weight:800}
@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.8.0';
+var BUILD='1.8.2';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -776,7 +776,7 @@ function dayMode(ws, withWarmup, resume) {
       (isBand(it) ? '' : heatBar(it.name)) + allDoneBtn() +
       chosen(w).map(function (a) {
         var vals = String((rs[a.email] || {}).values || '').split(',');
-        return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start">' + nameBlock(a) + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') + (drillEvent(it) ? '<div style="margin:2px 0 4px">' + trialStatHtml(a.email, drillEvent(it)) + '</div>' : '') +
+        return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start">' + nameBlock(a) + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') + (drillEvent(it) ? '<div style="margin:8px 0">' + trialStatHtml(a.email, drillEvent(it)) + '</div>' : '') +
           '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, q) { return '<input placeholder="' + (isBand(it) ? 'Set ' + (q + 1) : '#' + (q + 1)) + '" value="' + esc(isBand(it) ? (vals[q] || '') : pad2(vals[q])) + '" data-k="' + q + '" inputmode="' + (isBand(it) ? 'numeric' : 'decimal') + '">'; }).join('') + '</div>' + doneHtml((rs[a.email] || {}).done) + '</div>';
       }).join('') + nav(nextLabel()) +
       '<div style="text-align:center;margin-top:10px"><a href="#" id="who2" class="small">Change who\'s in this part</a></div>';
@@ -965,7 +965,7 @@ function itemSheet(w, i, showAll) {
     (isBand(it) ? '' : heatBar(it.name)) + allDoneBtn() +
     list.map(function (a) {
       var vals = String((rs[a.email] || {}).values || '').split(',');
-      return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;align-items:flex-start;gap:8px">' + nameBlock(a, true) + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') + (drillEvent(it) ? '<div style="margin:2px 0 4px">' + trialStatHtml(a.email, drillEvent(it)) + '</div>' : '') +
+      return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;align-items:flex-start;gap:8px">' + nameBlock(a, true) + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') + (drillEvent(it) ? '<div style="margin:8px 0">' + trialStatHtml(a.email, drillEvent(it)) + '</div>' : '') +
         '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input placeholder="' + (isBand(it) ? 'Set ' + (k + 1) : '#' + (k + 1)) + '" value="' + esc(isBand(it) ? (vals[k] || '') : pad2(vals[k])) + '" data-k="' + k + '" inputmode="' + (isBand(it) ? 'numeric' : 'decimal') + '">'; }).join('') + '</div>' + doneHtml((rs[a.email] || {}).done) + '</div>';
     }).join('') + (list.length ? '<p class="muted small">Type each rep\'s time (like 7.8). It saves as you go.</p>' : '<div class="card muted">Nobody to show.</div>');
   openSheet(it.name, h, function (bd) {
@@ -1027,7 +1027,7 @@ function workoutEditor(w) {
 var TT = null;
 function ttLoad() { try { TT = JSON.parse(localStorage.getItem('f2ct-tt') || 'null'); } catch (e) { TT = null; } if (TT && TT.day !== localDay()) TT = null; }
 function ttSave() { try { localStorage.setItem('f2ct-tt', JSON.stringify(TT)); } catch (e) {} }
-function ttRest(ev) { return /^400/.test(ev) ? 3600 : /^200/.test(ev) ? 600 : /^(100|60|55)/.test(ev) ? 360 : 600; }
+function ttRest(ev) { return /^(400|800)/.test(ev) ? 3600 : /^200/.test(ev) ? 600 : /^(100|60|55)/.test(ev) ? 360 : 600; }
 function ttNeeds(email, ev) {   // seconds of rest still needed before this athlete can run ev
   var last = (TT.runs || []).filter(function (r) { return r.a === email; }).pop();
   if (!last) return 0;
@@ -1043,22 +1043,24 @@ function timeTrial(opts) {
   var tick = null, go = 0, lanes = [null, null, null], marks = [null, null, null];
   function close() { clearInterval(tick); camOff(); el.remove(); refresh(); }
   function setup() {
-    var ath = athletes(), evs = ['100m', '200m', '400m', '60m'];
+    var ath = athletes(), evs = ['60m', '100m', '200m', '400m', '800m'];
     if (opts.ev && evs.indexOf(opts.ev) < 0) evs.push(opts.ev);
     if (opts.emails) ath = opts.emails.map(person).filter(Boolean).concat(ath.filter(function (a) { return opts.emails.indexOf(a.email) < 0; }));
     el.innerHTML = '<div class="top"><b style="color:var(--text)">' + (opts.emails ? 'FILM A HEAT' : 'TIME TRIALS') + '</b><a href="#" id="x">Close</a></div>' +
       '<label>Event</label><div class="seg" id="ev">' + evs.map(function (e) { return '<button data-v="' + e + '">' + e + '</button>'; }).join('') + '</div>' +
       '<label>Who is running? (in running order)</label><div class="row2" style="margin-bottom:6px"><button class="btn alt sm" id="all">Everyone</button><button class="btn alt sm" id="none">Clear</button></div>' +
-      '<div id="who">' + ath.map(function (a) { return '<label class="chk" style="margin:4px 0"><input type="checkbox" data-e="' + esc(a.email) + '"' + (!opts.emails || opts.emails.indexOf(a.email) >= 0 ? ' checked' : '') + '> ' + esc(a.name) + ' <span data-lt="' + esc(a.email) + '" style="margin-left:auto"></span></label>'; }).join('') + '</div>' +
+      '<div id="who">' + ath.map(function (a) { return '<div class="ttr"><label class="chk"><input type="checkbox" data-e="' + esc(a.email) + '"' + (!opts.emails || opts.emails.indexOf(a.email) >= 0 ? ' checked' : '') + '> ' + esc(a.name) + '</label><div data-lt="' + esc(a.email) + '"></div></div>'; }).join('') + '</div>' +
       (ath.length ? '' : '<p class="muted">Add athletes in the Team tab first.</p>') +
-      '<div class="card" style="margin-top:10px"><b>Coach notes</b><div class="small muted" style="margin-top:4px">Tap GO as you say "Go". The camera records with the clock on every frame. Point it across the finish cone and keep the cone in the picture; Each time is read from the frame where the chest crosses. Tap Stop after the last runner. A tripod or something steady to lean on helps.<br>Rest: a rerun of the same 100 needs 6 minutes, a 200 needs 10, and moving from the 100 to the 200 needs 10. The app counts this for you.</div></div>' +
-      '<div style="margin-top:10px"><button class="btn wide" id="start">Start heats</button></div>' +
+      '<div class="card" style="margin-top:10px"><b>Coach notes</b><div class="small muted" style="margin-top:4px">Tap GO as you say "Go". The camera records with the clock on every frame. Point it across the finish cone and keep the cone in the picture; Each time is read from the frame where the chest crosses. Tap Stop after the last runner. A tripod or something steady to lean on helps.<br>Rest: a rerun of the same 100 needs 6 minutes, a 200 needs 10, a 400 or 800 needs 60, and switching events needs 10. The app counts this for you.</div></div>' +
+      '' + (TT && TT.queue && TT.queue.length && !opts.emails ? '<div style="margin-top:10px"><button class="btn wide" id="resume">Continue heats (' + TT.queue.length + ' to go)</button></div>' : '') +
+      '<div style="margin-top:10px"><button class="btn wide' + (TT && TT.queue && TT.queue.length && !opts.emails ? ' alt' : '') + '" id="start">Start heats</button></div>' +
       (TT && TT.runs && TT.runs.length ? '<div style="text-align:center;margin-top:10px"><a href="#" class="small" id="ttclr">Clear today\'s heats on this phone (for tests)</a></div>' : '');
     var ev = opts.ev || (TT && TT.ev) || '100m';
     function showLt() { $$('[data-lt]', el).forEach(function (sp) { sp.innerHTML = trialStatHtml(sp.dataset.lt, ev); }); }
     $$('#ev button', el).forEach(function (b) { if (b.dataset.v === ev) b.classList.add('on'); b.onclick = function () { $$('#ev button', el).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); ev = b.dataset.v; showLt(); }; });
     showLt();
     $('#x', el).onclick = function (e) { e.preventDefault(); close(); };
+    var rs = $('#resume', el); if (rs) rs.onclick = function () { heat(); };
     var tc = $('#ttclr', el); if (tc) tc.onclick = function (e) { e.preventDefault(); TT = null; try { localStorage.removeItem('f2ct-tt'); } catch (er) {} toast('Cleared.'); setup(); };
     $('#all', el).onclick = function () { $$('[data-e]', el).forEach(function (c) { c.checked = true; }); };
     $('#none', el).onclick = function () { $$('[data-e]', el).forEach(function (c) { c.checked = false; }); };
@@ -1080,9 +1082,9 @@ function timeTrial(opts) {
     if (!TT.queue.length) return finished();
     function laneSel(i) {
       var opts = '<option value="">Empty</option>' + TT.queue.map(function (e) { return '<option value="' + esc(e) + '"' + (lanes[i] === e ? ' selected' : '') + '>' + esc(person(e).name) + (TT.reruns[e] ? ' (rerun)' : '') + '</option>'; }).join('');
-      return '<div class="card" style="display:flex;align-items:center;gap:10px;padding:8px 10px"><b style="width:56px">Lane ' + (i + 1) + '</b><select data-l="' + i + '" style="flex:1">' + opts + '</select><span class="small" data-rest="' + i + '"></span></div>' + (lanes[i] ? '<div style="margin:-4px 0 6px 76px">' + trialStatHtml(lanes[i], TT.ev) + '</div>' : '');
+      return '<div class="card" style="display:flex;align-items:center;gap:10px;padding:8px 10px"><b style="width:56px">Lane ' + (i + 1) + '</b><select data-l="' + i + '" style="flex:1">' + opts + '</select><span class="small" data-rest="' + i + '"></span></div>' + (lanes[i] ? '<div style="margin:-2px 0 10px">' + trialStatHtml(lanes[i], TT.ev) + '</div>' : '');
     }
-    el.innerHTML = '<div class="top"><b style="color:var(--text)">' + esc(TT.ev) + ' · HEAT ' + (TT.done.length + 1) + '</b><span>' + TT.queue.length + ' to go</span></div>' +
+    el.innerHTML = '<div class="top"><a href="#" id="bkl">‹ Runners</a><b style="color:var(--text)">' + esc(TT.ev) + ' · HEAT ' + (TT.done.length + 1) + '</b><span>' + TT.queue.length + ' to go</span></div>' +
       '<div class="small muted" style="margin:6px 0">Lane 1 is the inside lane.</div>' + [0, 1, 2].map(laneSel).join('') +
       '<div class="card small" id="tip" style="margin-top:4px"></div>' +
       '<button class="btn wide" id="go" style="min-height:110px;font-size:34px;font-weight:900;margin-top:6px">GO</button>' +
@@ -1103,6 +1105,7 @@ function timeTrial(opts) {
     camOn().catch(function () {});   // ask for the camera now so Go starts recording instantly
     $('#go', el).onclick = function () { if (!lanes.some(Boolean)) return toast('Put someone in a lane.'); run(); };
     $('#sw', el).onclick = function () { clearInterval(tick); setup(); };
+    $('#bkl', el).onclick = function (e) { e.preventDefault(); clearInterval(tick); setup(); };
     $('#end', el).onclick = function () { clearInterval(tick); finished(); };
   }
   var cam = null, rec = null, chunks = [], mime = '', raf = 0, XINGS = [];
@@ -1251,7 +1254,7 @@ function timeTrial(opts) {
       '<div class="row2"><button class="btn" id="nx">Next event</button><button class="btn alt" id="cl">Close</button></div>';
     $('#nx', el).onclick = setup; $('#cl', el).onclick = close;
   }
-  if (TT && TT.queue && TT.queue.length) heat(); else setup();
+  setup();
 }
 
 /* ------------------------------------------------------------- warmups */
@@ -1459,8 +1462,10 @@ function trialStat(email, ev) {
 }
 function trialStatHtml(email, ev) {
   var t = trialStat(email, ev);
-  if (!t) return '<span class="muted small">No ' + esc(String(ev).replace(/m$/, ' m')) + ' yet</span>';
-  return '<span class="small"><span class="muted">Last</span> <b>' + esc(t.last.mark) + '</b> <span class="muted">' + esc(niceDay(t.last.date)) + '</span>' + (t.best !== t.last ? ' · <span class="muted">Best</span> <b style="color:var(--blue2)">' + esc(t.best.mark) + '</b>' : ' <span class="tag blue">Best</span>') + '</span>';
+  if (!t) return '<div class="ts0">No ' + esc(String(ev).replace(/m$/, ' m')) + ' time yet</div>';
+  var same = t.best === t.last;
+  return '<div class="ts"><div><div class="k">Last' + (same ? '<span class="pr">BEST</span>' : '') + '</div><div class="v">' + esc(t.last.mark) + '</div><div class="d">' + esc(niceDay(t.last.date)) + '</div></div>' +
+    '<div class="bt"><div class="k">Best</div><div class="v">' + esc(t.best.mark) + '</div><div class="d">' + esc(niceDay(t.best.date)) + '</div></div></div>';
 }
 function drillEvent(it) { var m = /(\d{2,4})\s*m\b[^(]*trial/i.exec(it && it.name || ''); return m ? m[1] + 'm' : ''; }
 function tsecs(m) { var x = String(m).trim().match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/); return x ? Number(x[1] || 0) * 60 + Number(x[2]) : null; }
@@ -1482,7 +1487,8 @@ function profileHtml(email, opt) {
   trials.forEach(function (t) { if (evs.indexOf(t.ev) < 0) evs.push(t.ev); });
   evs.sort(function (a, b) { return EVENTS.indexOf(a) - EVENTS.indexOf(b); });
   var best = {}; trials.forEach(function (t) { var s = tsecs(t.mark); if (s != null && (!best[t.ev] || s < best[t.ev].s)) best[t.ev] = { s: s, t: t }; });
-  var tiles = ['100m', '200m', '400m'].concat(evs.filter(function (e) { return ['100m', '200m', '400m'].indexOf(e) < 0; })).slice(0, 6);
+  var ORD = ['55m', '60m', '100m', '200m', '300m', '400m', '600m', '800m', '1600m', 'Mile', '3200m'];
+  var tiles = ['100m', '200m', '400m'].concat(evs.filter(function (e) { return ['100m', '200m', '400m'].indexOf(e) < 0; })).slice(0, 6).sort(function (a, b) { var x = ORD.indexOf(a), y = ORD.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
   var att = D.attendance.filter(function (a) { return a.athlete === email; }), here = att.filter(function (a) { return a.present; }).length;
   var sess = sessionsFor(email), flags = recentFlags(email), notes = healthLines(email), wl = D.warmupLog.filter(function (w) { return w.athlete === email; }).length;
   var h = '';
