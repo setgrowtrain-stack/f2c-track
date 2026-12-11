@@ -52,7 +52,7 @@ nav button .badge{position:absolute;top:5px;left:55%;background:var(--red);color
 .sheet .bd{overflow:auto;padding:10px 12px calc(18px + env(safe-area-inset-bottom))}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));background:#08101d;color:#fff;border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:40;font-size:14px;max-width:90%}
 .reps{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.reps input{width:76px;text-align:center;padding:9px 4px}
-.chk{display:flex;align-items:center;gap:8px;font-size:15px;margin:8px 0}.ts{display:flex;gap:6px;flex-shrink:0}.ts>div{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:4px 8px;min-width:66px;text-align:center}.ts .k{font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}.ts .v{font-size:17px;font-weight:900;line-height:1.1;color:var(--text)}.ts .bt .v{color:var(--blue2)}.ts .d{font-size:10px;color:var(--dim);white-space:nowrap}.ts .pr{color:var(--blue2)}.ts0{font-size:12px;color:var(--dim);flex-shrink:0}.ttr{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;margin:6px 0}.ttr .chk{margin:0;flex:1;min-width:0;font-weight:700}.chk input{width:22px;height:22px;accent-color:var(--blue)}
+.chk{display:flex;align-items:center;gap:8px;font-size:15px;margin:8px 0}.ts{display:flex;gap:5px;flex-shrink:0}.ts>div{display:flex;align-items:baseline;gap:4px;background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:3px 7px;white-space:nowrap}.ts .k{font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}.ts .v{font-size:15px;font-weight:900;color:var(--text)}.ts .bt .v{color:var(--blue2)}.ts .d{font-size:10px;color:var(--dim)}.ts0{font-size:12px;color:var(--dim);flex-shrink:0}.ttr{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;margin:6px 0;min-height:46px}.ttr .chk{margin:0;flex:1;min-width:0;font-weight:700}.chk input{width:22px;height:22px;accent-color:var(--blue)}
 .seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1;min-width:44px;background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:8px 4px;font-size:14px}
 .seg button.on{background:var(--blue);border-color:var(--blue);color:var(--on);font-weight:700}
 .big{font-size:30px;font-weight:800}
@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.8.5';
+var BUILD='1.8.6';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1471,12 +1471,13 @@ function trialStat(email, ev) {
   var best = l.slice().sort(function (a, b) { return (tsecs(a.mark) || 1e9) - (tsecs(b.mark) || 1e9); })[0];
   return { last: l[0], best: best };
 }
+function mdShort(d) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return !m ? '' : (d.slice(0, 10) === localDay() ? 'today' : Number(m[2]) + '/' + Number(m[3])); }
 function trialStatHtml(email, ev) {
   var t = trialStat(email, ev);
   if (!t) return '<div class="ts0">No ' + esc(String(ev).replace(/m$/, ' m')) + ' yet</div>';
   var same = t.best === t.last;
-  return '<div class="ts"><div><div class="k">Last</div><div class="v">' + esc(t.last.mark) + '</div><div class="d">' + esc(niceDay(t.last.date)) + '</div></div>' +
-    '<div class="bt"><div class="k">Best</div><div class="v">' + esc(t.best.mark) + '</div><div class="d">' + (same ? '<span class="pr">★ last run</span>' : esc(niceDay(t.best.date))) + '</div></div></div>';
+  return '<div class="ts"><div><span class="k">Last</span><span class="v">' + esc(t.last.mark) + '</span><span class="d">' + esc(mdShort(t.last.date)) + '</span></div>' +
+    '<div class="bt"><span class="k">Best</span><span class="v">' + esc(t.best.mark) + '</span>' + (same ? '' : '<span class="d">' + esc(mdShort(t.best.date)) + '</span>') + '</div></div>';
 }
 function drillEvent(it) { var m = /(\d{2,4})\s*m\b[^(]*trial/i.exec(it && it.name || ''); return m ? m[1] + 'm' : ''; }
 function tsecs(m) { var x = String(m).trim().match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/); return x ? Number(x[1] || 0) * 60 + Number(x[2]) : null; }
