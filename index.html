@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.9.4';
+var BUILD='1.9.5';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1175,7 +1175,7 @@ function timeTrial(opts) {
       '<div style="display:flex;align-items:center;justify-content:space-between;margin:8px 0"><span class="small muted">Lane 1 is the inside lane.</span><span style="display:flex;align-items:center;gap:8px"><span class="small muted">Per heat</span><button class="btn alt sm" id="pm" style="width:40px">−</button><b style="font-size:18px;min-width:16px;text-align:center">' + per() + '</b><button class="btn alt sm" id="pp" style="width:40px">+</button></span></div>' + idx().map(laneSel).join('') +
       '<div class="card small" id="tip" style="margin-top:4px"></div>' +
       (LNK.role === 'finish' ? '<div class="card small" id="lst" style="margin-top:4px">' + lnkStatus() + '</div>' : '') +
-      '<div style="position:sticky;bottom:0;z-index:3;background:var(--bg);padding:8px 0 4px"><button class="btn wide" id="go" style="min-height:96px;font-size:' + (LNK.role === 'finish' ? '26' : '34') + 'px;font-weight:900">' + (LNK.role === 'finish' ? 'CAMERA ON · WAIT FOR GO' : 'GO') + '</button></div>' +
+      '<div style="position:sticky;bottom:0;z-index:3;background:var(--bg);padding:8px 0 4px"><button class="btn wide" id="go" style="min-height:72px;font-size:' + (LNK.role === 'finish' ? '22' : '30') + 'px;font-weight:900">' + (LNK.role === 'finish' ? 'CAMERA ON · WAIT FOR GO' : 'GO') + '</button></div>' +
       '<div class="row2" style="margin-top:10px"><button class="btn alt sm" id="sw">Switch event</button><button class="btn alt sm" id="end">End trials</button></div>';
     function refreshRest() {
       var waits = [];
@@ -1211,11 +1211,11 @@ function timeTrial(opts) {
     clearInterval(tick);
     var started = Date.now();
     el.innerHTML = '<div class="top"><b style="color:var(--text)">' + esc(TT.ev) + ' · RUNNING</b><a href="#" id="ab">False start / restart</a></div>' +
-      '<div style="position:relative;margin:8px 0"><canvas id="cv" style="max-width:100%;max-height:48vh;width:auto;height:auto;border-radius:12px;background:#000;display:block;margin:0 auto"></canvas><div id="recdot" class="small" style="position:absolute;top:8px;right:10px;color:#f05252;font-weight:700"></div></div>' +
+      '<div style="position:relative;margin:8px 0"><canvas id="cv" style="width:100%;border-radius:12px;background:#000;display:block"></canvas><div id="recdot" class="small" style="position:absolute;top:8px;right:10px;color:#f05252;font-weight:700"></div></div>' +
+      '<div style="position:sticky;bottom:0;z-index:3;background:var(--bg);padding:4px 0"><button class="btn red wide" id="stop" style="min-height:60px;font-size:24px;font-weight:900">STOP</button></div>' +
       (LNK.role === 'finish' ? '<div class="card small" id="wgo" style="margin:4px 0;font-weight:700;color:var(--yellow)">Waiting for GO from the starter…</div>' : '') +
       '<div class="small" id="xlist" style="margin:2px 0 4px;min-height:18px"></div>' +
-      '<div class="small muted">Tap the picture to put the red line on the finish cone. Every time a runner breaks the line, the time is caught. Tap Stop after the last runner crosses.</div>' +
-      '<div style="position:sticky;bottom:0;background:var(--bg);padding:8px 0 4px;margin-top:auto"><button class="btn red wide" id="stop" style="min-height:90px;font-size:28px;font-weight:900">STOP</button></div>';
+      '<div class="small muted">Tap the picture to put the red line on the finish cone. Every time a runner breaks the line, the time is caught. Tap Stop after the last runner crosses.</div>';
     var cv = $('#cv', el), ctx = cv.getContext('2d'), vid = document.createElement('video');
     vid.muted = true; vid.playsInline = true;
     var names = lanes.map(function (e, i) { return e ? 'L' + (i + 1) + ' ' + first(person(e).name) : ''; }).filter(String).join('   ');
