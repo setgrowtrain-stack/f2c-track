@@ -45,12 +45,12 @@ nav{position:fixed;bottom:0;left:0;right:0;z-index:6;background:var(--head);bord
 nav button{flex:1;background:none;border:0;color:var(--dim);padding:6px 0 5px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
 nav button .i{font-size:19px}nav button.on{color:#fff;font-weight:700}nav button.on .i{filter:drop-shadow(0 0 6px rgba(92,207,233,.6))}
 nav button .badge{position:absolute;top:5px;left:55%;background:var(--red);color:#fff;border-radius:10px;font-size:10px;padding:1px 5px}
-.sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:40;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:var(--bg);width:100%;max-width:720px;max-height:92vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;border:1px solid var(--line);border-bottom:0}
 .sheet .hd{display:flex;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}.sheet .hd b{flex:1;font-size:17px}
 .sheet .hd button{background:var(--card2);border:0;color:var(--text);border-radius:50%;width:34px;height:34px;font-size:18px}
 .sheet .bd{overflow:auto;padding:10px 12px calc(18px + env(safe-area-inset-bottom))}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));background:#08101d;color:#fff;border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:40;font-size:14px;max-width:90%}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));background:#08101d;color:#fff;border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:50;font-size:14px;max-width:90%}
 .reps{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.reps input{width:76px;text-align:center;padding:9px 4px}
 .chk{display:flex;align-items:center;gap:8px;font-size:15px;margin:8px 0}.ts{display:flex;gap:5px;flex-shrink:0}.ts>div{display:flex;align-items:baseline;gap:4px;background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:3px 7px;white-space:nowrap}.ts .k{font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}.ts .v{font-size:15px;font-weight:900;color:var(--text)}.ts .bt .v{color:var(--blue2)}.ts .d{font-size:10px;color:var(--dim)}.ts0{font-size:12px;color:var(--dim);flex-shrink:0}.ttr{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;margin:6px 0;min-height:46px}.ttr .chk{margin:0;flex:1;min-width:0;font-weight:700}.chk input{width:22px;height:22px;accent-color:var(--blue)}
 .seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1;min-width:44px;background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:8px 4px;font-size:14px}
@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.9.2';
+var BUILD='1.9.3';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -102,6 +102,8 @@ function first(n) { return String(n || '').split(' ')[0]; }
 function toast(m, ms) { var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function () { t.remove(); }, ms || 2400); }
 function person(email) { email = String(email || '').toLowerCase(); return (D.people || []).filter(function (p) { return p.email === email; })[0] || { email: email, name: email }; }
 function athletes() { return D.people.filter(function (p) { return (p.role === 'athlete' || p.trains) && !p.inactive; }).sort(function (a, b) { return a.name.localeCompare(b.name); }); }
+function hereToday() { var t = localDay(), h = {}; D.attendance.forEach(function (a) { if (a.date === t && a.present) h[a.athlete] = 1; }); return Object.keys(h).length ? h : null; }   // null = attendance not taken yet
+function athletesHere() { var h = hereToday(); return h ? athletes().filter(function (a) { return h[a.email]; }) : athletes(); }
 function myAthletes() { if (D.me.role === 'coach') return athletes(); if (D.me.role === 'parent') return D.me.parentOf.map(person); return [person(D.me.email)]; }
 function groupsOf(email) { return String(person(email).group || '').split(/\s*,\s*/).filter(String); }
 function isCoach() { return D && D.me.role === 'coach'; }
@@ -418,27 +420,27 @@ function readinessSheet() {
 }
 function readinessList() {
   var t = localDay();
-  var rows = athletes().map(function (a) { var r = readyToday(a.email); return { a: a, r: r }; }).sort(function (x, y) { return (y.r && y.r.pain ? 2 : y.r ? 1 : 0) - (x.r && x.r.pain ? 2 : x.r ? 1 : 0); });
+  var rows = athletesHere().map(function (a) { var r = readyToday(a.email); return { a: a, r: r }; }).sort(function (x, y) { return (y.r && y.r.pain ? 2 : y.r ? 1 : 0) - (x.r && x.r.pain ? 2 : x.r ? 1 : 0); });
   openSheet('Daily check: ' + niceDay(t), '<table class="res"><tr><th>Athlete</th><th>Sore</th><th>Sleep</th><th>Pain</th></tr>' + rows.map(function (x) {
     var r = x.r; return '<tr><td>' + esc(x.a.name) + '</td>' + (r ? '<td>' + r.soreness + '/5</td><td>' + (r.sleep >= 9 ? '9+' : r.sleep) + ' h</td><td>' + (r.pain ? '<span style="color:var(--red)">Yes</span> ' + esc(r.where) : 'No') + '</td>' : '<td colspan="3" class="muted">Not yet</td>') + '</tr>';
   }).join('') + '</table>');
 }
 
 /* ---------------------------------------------------------- attendance */
-function attendanceSheet(date) {
+function attendanceSheet(date, after) {
   var cur = {}; D.attendance.filter(function (a) { return a.date === date; }).forEach(function (a) { cur[a.athlete] = a.present; });
   var list = athletes();
   openSheet('Attendance', '<label>Date</label><input type="date" id="ad" value="' + date + '">' +
     '<div style="margin:12px 0 4px" class="row2"><button class="btn alt sm" id="allin">Everyone here</button><button class="btn alt sm" id="clr">Clear</button></div>' +
     list.map(function (a) { return '<div class="att"><span>' + esc(a.name) + ' <span class="muted small">' + esc(a.group) + '</span></span><input type="checkbox" style="width:26px;height:26px;accent-color:var(--blue)" data-e="' + esc(a.email) + '"' + (cur[a.email] ? ' checked' : '') + '></div>'; }).join('') +
     '<div style="margin-top:16px"><button class="btn wide" id="sv">Save attendance</button></div>', function (bd) {
-      $('#ad', bd).onchange = function () { attendanceSheet(this.value); };
+      $('#ad', bd).onchange = function () { attendanceSheet(this.value, after); };
       $('#allin', bd).onclick = function () { $$('[data-e]', bd).forEach(function (c) { c.checked = true; }); };
       $('#clr', bd).onclick = function () { $$('[data-e]', bd).forEach(function (c) { c.checked = false; }); };
       $('#sv', bd).onclick = function () {
         var p = {}; $$('[data-e]', bd).forEach(function (c) { p[c.dataset.e] = c.checked; });
         this.disabled = true;
-        authed('saveAttendance', $('#ad', bd).value, p).then(function () { closeSheet(); toast('Attendance saved.'); refresh(); }).catch(fail);
+        var d = $('#ad', bd).value; authed('saveAttendance', d, p).then(function () { D.attendance = D.attendance.filter(function (a) { return a.date !== d; }).concat(Object.keys(p).map(function (e) { return { date: d, athlete: e, present: p[e] }; })); closeSheet(); toast('Attendance saved.'); if (after) after(); refresh(); }).catch(fail);
       };
     });
 }
@@ -932,8 +934,8 @@ function painSheet(em, after) {
 }
 function painPicker() {
   var t = localDay(), here = {}; D.attendance.forEach(function (a) { if (a.date === t && a.present) here[a.athlete] = 1; });
-  var list = athletes().slice().sort(function (x, y) { return (here[y.email] ? 1 : 0) - (here[x.email] ? 1 : 0) || x.name.localeCompare(y.name); });
-  openSheet('Pain, injury or note', '<p class="muted small" style="margin-top:0">Pick the athlete.' + (Object.keys(here).length ? ' Who\'s here today is listed first.' : '') + '</p><div class="pilist">' +
+  var list = athletesHere().slice().sort(function (x, y) { return x.name.localeCompare(y.name); });
+  openSheet('Pain, injury or note', '<p class="muted small" style="margin-top:0">Pick the athlete.' + (Object.keys(here).length ? ' Only who\'s here today. Late arrival? Add them in attendance first.' : '') + '</p><div class="pilist">' +
     list.map(function (a) { var f = recentFlags(a.email)[0]; return '<div class="pirow" data-pp="' + esc(a.email) + '"><span class="ic">' + (f ? '⚠' : '🩹') + '</span><div class="tx"><div class="t">' + esc(a.name) + (here[a.email] ? ' <span class="muted small">here</span>' : '') + '</div>' + (f ? '<div class="s" style="color:var(--red)">' + esc(f.slice(13)) + '</div>' : '') + '</div><span class="chev">›</span></div>'; }).join('') + '</div>',
     function (bd) { $$('[data-pp]', bd).forEach(function (r) { r.onclick = function () { painSheet(r.dataset.pp, function () { closeSheet(); render(); }); }; }); });
 }
@@ -1083,7 +1085,7 @@ function timeTrial(opts) {
   var tick = null, go = 0, lanes = blank(), marks = blank();
   function close() { clearInterval(tick); camOff(); el.remove(); refresh(); }
   function setup() {
-    var ath = athletes(), evs = ['60m', '100m', '200m', '400m', '800m'];
+    var hereM = hereToday(), all = athletes(), ath = hereM && !setup.showAll ? all.filter(function (a) { return hereM[a.email]; }) : all, evs = ['60m', '100m', '200m', '400m', '800m'];
     if (opts.ev && evs.indexOf(opts.ev) < 0) evs.push(opts.ev);
     if (opts.emails) ath = opts.emails.map(person).filter(Boolean).concat(ath.filter(function (a) { return opts.emails.indexOf(a.email) < 0; }));
     el.innerHTML = '<div class="top"><a href="#" id="x">‹ Back</a><b style="color:var(--text)">' + (opts.emails ? 'FILM A HEAT' : 'TIME TRIALS') + '</b><span style="width:52px"></span></div>' +
@@ -1096,7 +1098,7 @@ function timeTrial(opts) {
       '<label>Phones</label><div class="seg" id="role"><button data-v="">One phone</button><button data-v="finish">Finish camera</button><button data-v="start">Starter</button></div><div class="small muted" id="roletip" style="margin-top:4px"></div>' +
       '<label>Make heats</label><div class="seg" id="seed"><button data-v="time">Group by time</button><button data-v="list">In list order</button></div>' +
       '<div class="small muted" id="seedtip" style="margin-top:4px"></div>' +
-      '<label>Who is running?</label><div class="row2" style="margin-bottom:6px"><button class="btn alt sm" id="all">Everyone</button><button class="btn alt sm" id="none">Clear</button></div>' +
+      '<label>Who is running?</label><div class="small muted" style="margin:-2px 0 6px">' + (hereM ? (setup.showAll ? 'Everyone on the team' : ath.length + ' here today') + ' · <a href="#" id="hereTg">' + (setup.showAll ? 'Only who\'s here' : 'Show everyone') + '</a>' : 'Attendance isn\'t taken yet, so everyone is listed.') + ' · <a href="#" id="attTT">' + (hereM ? 'Add a late arrival' : 'Take attendance') + '</a></div><div class="row2" style="margin-bottom:6px"><button class="btn alt sm" id="all">Everyone</button><button class="btn alt sm" id="none">Clear</button></div>' +
       '<div id="who">' + ath.map(function (a) { return '<div class="ttr"><label class="chk"><input type="checkbox" data-e="' + esc(a.email) + '"' + (!opts.emails || opts.emails.indexOf(a.email) >= 0 ? ' checked' : '') + '> ' + esc(a.name) + '</label><div data-lt="' + esc(a.email) + '"></div></div>'; }).join('') + '</div>' +
       (ath.length ? '' : '<p class="muted">Add athletes in the Team tab first.</p>') +
       '<div class="card" style="margin-top:10px"><b>Coach notes</b><div class="small muted" style="margin-top:4px">Tap GO as you say "Go". The camera records with the clock on every frame. Point it across the finish cone and keep the cone in the picture; Each time is read from the frame where the chest crosses. Tap Stop after the last runner. A tripod or something steady to lean on helps.<br>Rest: a rerun of the same 100 needs 6 minutes, a 200 needs 10, a 400 or 800 needs 60, and switching events needs 10. The app counts this for you.</div></div>' +
@@ -1121,6 +1123,8 @@ function timeTrial(opts) {
     seedTip();
     var rs = $('#resume', el); if (rs) rs.onclick = function () { heat(); };
     var tc = $('#ttclr', el); if (tc) tc.onclick = function (e) { e.preventDefault(); if (tc.dataset.sure !== '1') { tc.dataset.sure = '1'; tc.textContent = 'Tap to clear'; tc.classList.remove('alt'); return; } TT = null; try { localStorage.removeItem('f2ct-tt'); } catch (er) {} toast('Cleared. Start fresh.'); setup(); };
+    var htg = $('#hereTg', el); if (htg) htg.onclick = function (e) { e.preventDefault(); setup.showAll = !setup.showAll; setup(); };
+    $('#attTT', el).onclick = function (e) { e.preventDefault(); attendanceSheet(localDay(), function () { setup(); }); };
     $('#all', el).onclick = function () { $$('[data-e]', el).forEach(function (c) { c.checked = true; }); };
     $('#none', el).onclick = function () { $$('[data-e]', el).forEach(function (c) { c.checked = false; }); };
     $('#start', el).onclick = function () {
