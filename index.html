@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.6.1';
+var BUILD='1.7.0';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -296,11 +296,17 @@ function tabsFor() {
   if (r === 'parent') return [['today', '🏁', 'Today'], ['progress', '📈', 'Progress'], ['warmups', '🔥', 'Warmups'], ['updates', '📣', 'Updates']];
   return [['today', '🏁', 'Today'], ['workouts', '📋', 'Workouts'], ['warmups', '🔥', 'Warmups'], ['progress', '📈', 'Progress'], ['updates', '📣', 'Updates']];
 }
+var BDG_CHECKED = false;
+function badgeCheck() {
+  if (BDG_CHECKED || !D || !D.me || D.me.role !== 'athlete') return; BDG_CHECKED = true;
+  var nb = newBadgesFor(D.me.email); if (nb.length) setTimeout(function () { toast('New badge' + (nb.length > 1 ? 's' : '') + ': ' + nb.map(function (b) { return b[1] + ' ' + b[2]; }).join(', ') + '. See Progress.', 4500); }, 900);
+}
 function render() {
   if (!D) return showLogin();
   if (D.me.role !== 'coach' && !D.me.consent) return showConsent();
   $('#who').innerHTML = esc(first(D.me.name)) + '<br><a href="#" id="so2" style="font-size:12px">Sign out</a>';
   $('#so2').onclick = function (e) { e.preventDefault(); doSignOut(); };
+  badgeCheck();
   var tabs = tabsFor(); if (!tabs.some(function (t) { return t[0] === TAB; })) TAB = 'today';
   try { localStorage.setItem('f2ct-tab', TAB); } catch (e) {}
   if (TAB !== 'today') trap();
@@ -1399,6 +1405,7 @@ function profileHtml(email, opt) {
     var b = best[e];
     return '<div class="card" data-tev="' + esc(e) + '" style="margin:0;padding:10px 8px;text-align:center' + (b ? ';cursor:pointer' : ';opacity:.55') + '"><div class="muted small">' + esc(e.replace('m', ' m')) + '</div><div class="big" style="font-size:24px;margin:2px 0">' + (b ? esc(b.t.mark) : '—') + '</div><div class="muted" style="font-size:11px">' + (b ? esc(niceDay(b.t.date)) : 'no time yet') + '</div></div>';
   }).join('') + '</div>';
+  h += badgesHtml(email);
   // time trials
   h += '<h3>Time trials</h3>' + (trials.length ? '<div class="card" style="padding:6px 12px">' + evs.map(function (e) {
     var list = trials.filter(function (t) { return t.ev === e; });
@@ -1434,6 +1441,7 @@ function profileHtml(email, opt) {
   return h;
 }
 function bindProfile(root, email, again) {
+  bindBadges(root, email);
   $$('[data-tev]', root).forEach(function (c) { c.onclick = function () { var e = c.dataset.tev; if (!trialList(email).some(function (t) { return t.ev === e; })) return; trialSheet(email, e); }; });
   $$('[data-addtime]', root).forEach(function (b) { b.onclick = function () { timeForm(b.dataset.addtime); }; });
   $$('[data-edit]', root).forEach(function (b) { b.onclick = function () { personSheet(b.dataset.edit); }; });
@@ -1463,11 +1471,100 @@ function athleteView(email) {
   athleteView.redraw = function () { if (document.body.contains(el)) draw(); };
 }
 
+/* ------------------------------------------------------------- badges
+   Track badges for each athlete, worked out from what's already logged (attendance, time trials, workouts, warmups).
+   Like the main app: effort badges first, so a new kid can earn as fast as a fast kid. Points: 10 per practice, 5 per PR, 25 per badge; a level every 250. */
+function trackStats(email) {
+  var allDates = {}, td = localDay(); D.attendance.forEach(function (a) { if (a.present) allDates[a.date] = 1; });
+  D.workouts.forEach(function (w) { if (w.date <= td) allDates[w.date] = 1; });   // practice days = days with a posted workout or attendance
+  var days = Object.keys(allDates).sort(), mine = {};
+  D.attendance.forEach(function (a) { if (a.athlete === email && a.present) mine[a.date] = 1; });
+  var here = Object.keys(mine).sort(), streak = 0, best = 0, run = 0;
+  days.forEach(function (d) { if (mine[d]) { run++; if (run > best) best = run; } else run = 0; });
+  for (var i = days.length - 1; i >= 0 && mine[days[i]]; i--) streak++;
+  var since = addDays(localDay(), -6), wkN = here.filter(function (d) { return d >= since; }).length;
+  var tr = trialList(email).slice().reverse(), bestBy = {}, prs = 0, prDates = [];
+  tr.forEach(function (t) { var s = tsecs(t.mark); if (s == null) return; if (bestBy[t.ev] != null && s < bestBy[t.ev]) { prs++; prDates.push(t.date); } if (bestBy[t.ev] == null || s < bestBy[t.ev]) bestBy[t.ev] = s; });
+  var sess = sessionsFor(email), full = sess.filter(function (x) { return x.items.filter(function (r) { return String(r.values || '').replace(/,/g, '') || r.done; }).length >= x.w.items.length; }).length;
+  var drills = sess.reduce(function (n, x) { return n + x.items.length; }, 0);
+  var warm = D.warmupLog.filter(function (w) { return w.athlete === email; }).length;
+  var bands = D.results.filter(function (r) { return r.athlete === email && /Band: /.test(r.note || ''); }).length;
+  return { here: here.length, streak: streak, bestStreak: best, wkN: wkN, trials: tr.length, events: Object.keys(bestBy).length, prs: prs, bests: bestBy, full: full, drills: drills, warm: warm, bands: bands };
+}
+var TBADGES = [
+  ['first', '👟', 'First practice', 'Show up to your first practice.', function (s) { return s.here >= 1; }],
+  ['p5', '📅', '5 practices', 'Be at 5 practices.', function (s) { return s.here >= 5; }],
+  ['p10', '📆', '10 practices', 'Be at 10 practices.', function (s) { return s.here >= 10; }],
+  ['p25', '🗓️', '25 practices', 'Be at 25 practices.', function (s) { return s.here >= 25; }],
+  ['p50', '🏟️', '50 practices', 'Be at 50 practices.', function (s) { return s.here >= 50; }],
+  ['s3', '🔥', '3 in a row', 'Make 3 team practices in a row.', function (s) { return s.bestStreak >= 3; }],
+  ['s6', '🔥', '6 in a row', 'Make 6 team practices in a row.', function (s) { return s.bestStreak >= 6; }],
+  ['s12', '💎', '12 in a row', 'Make 12 team practices in a row.', function (s) { return s.bestStreak >= 12; }],
+  ['wu10', '🤸', 'Warmup pro', 'Do the full warmup 10 times.', function (s) { return s.warm >= 10; }],
+  ['wu25', '🧘', 'Warmup master', 'Do the full warmup 25 times.', function (s) { return s.warm >= 25; }],
+  ['fin1', '✅', 'Finisher', 'Finish every drill in a workout.', function (s) { return s.full >= 1; }],
+  ['fin10', '🏁', '10 full workouts', 'Finish every drill in 10 workouts.', function (s) { return s.full >= 10; }],
+  ['d50', '🔁', '50 drills', 'Complete 50 drills.', function (s) { return s.drills >= 50; }],
+  ['band10', '🎗️', 'Band strong', 'Do 10 banded sets.', function (s) { return s.bands >= 10; }],
+  ['tt1', '⏱️', 'On the clock', 'Run your first time trial.', function (s) { return s.trials >= 1; }],
+  ['tt3', '🎯', 'All distances', 'Have times in 3 different events.', function (s) { return s.events >= 3; }],
+  ['pr1', '⚡', 'First PR', 'Beat your own best time in any event.', function (s) { return s.prs >= 1; }],
+  ['pr5', '🚀', '5 PRs', 'Beat your own best time 5 times.', function (s) { return s.prs >= 5; }],
+  ['pr10', '🏆', '10 PRs', 'Beat your own best time 10 times.', function (s) { return s.prs >= 10; }],
+  ['f100', '💨', 'Sub 13 in the 100', 'Run the 100 m under 13.00.', function (s) { return s.bests['100m'] != null && s.bests['100m'] < 13; }],
+  ['f100b', '⚡', 'Sub 12 in the 100', 'Run the 100 m under 12.00.', function (s) { return s.bests['100m'] != null && s.bests['100m'] < 12; }],
+  ['f200', '💨', 'Sub 27 in the 200', 'Run the 200 m under 27.00.', function (s) { return s.bests['200m'] != null && s.bests['200m'] < 27; }],
+  ['f200b', '⚡', 'Sub 24 in the 200', 'Run the 200 m under 24.00.', function (s) { return s.bests['200m'] != null && s.bests['200m'] < 24; }],
+  ['f400', '💨', 'Sub 60 in the 400', 'Run the 400 m under 60.00.', function (s) { return s.bests['400m'] != null && s.bests['400m'] < 60; }],
+  ['f400b', '⚡', 'Sub 52 in the 400', 'Run the 400 m under 52.00.', function (s) { return s.bests['400m'] != null && s.bests['400m'] < 52; }],
+  ['f400c', '👑', 'Sub 49 in the 400', 'Run the 400 m under 49.00.', function (s) { return s.bests['400m'] != null && s.bests['400m'] < 49; }]
+];
+function badgeInfo(email) {
+  var s = trackStats(email), got = TBADGES.filter(function (b) { return b[4](s); });
+  var pts = s.here * 10 + s.prs * 5 + got.length * 25;
+  return { s: s, got: got, pts: pts, level: Math.floor(pts / 250) + 1, toNext: 250 - pts % 250 };
+}
+function badgesHtml(email) {
+  var bi = badgeInfo(email), have = {}; bi.got.forEach(function (b) { have[b[0]] = 1; });
+  var order = TBADGES.filter(function (b) { return have[b[0]]; }).concat(TBADGES.filter(function (b) { return !have[b[0]]; }));
+  return '<div style="display:flex;align-items:baseline;justify-content:space-between;margin:16px 0 6px"><h3 style="margin:0">🏅 Badges · Level ' + bi.level + '</h3><span class="muted small">' + bi.got.length + ' of ' + TBADGES.length + ' · ' + bi.pts + ' pts</span></div>' +
+    '<div class="bar" style="margin-bottom:8px"><i style="width:' + ((250 - bi.toNext) / 250 * 100) + '%"></i></div><div class="muted small" style="margin-bottom:8px">' + bi.toNext + ' points to level ' + (bi.level + 1) + '. Practices 10, PRs 5, badges 25. This week: ' + bi.s.wkN + ' practice' + (bi.s.wkN === 1 ? '' : 's') + (bi.s.streak > 1 ? ', ' + bi.s.streak + ' in a row' : '') + '.</div>' +
+    (function () {
+      function tile(b) { var on = have[b[0]]; return '<div class="card" data-bdg="' + b[0] + '" style="margin:0;padding:8px 4px;text-align:center;cursor:pointer;' + (on ? 'border-color:var(--blue)' : 'opacity:.38;filter:grayscale(1)') + '"><div style="font-size:24px;line-height:1.1">' + b[1] + '</div><div style="font-size:10.5px;line-height:1.2;margin-top:3px;font-weight:700">' + esc(b[2]) + '</div></div>'; }
+      var grid = 'display:grid;grid-template-columns:repeat(4,1fr);gap:6px', earned = order.filter(function (b) { return have[b[0]]; }), locked = order.filter(function (b) { return !have[b[0]]; });
+      var nextUp = locked.slice(0, 4 - earned.length % 4 || 4), rest = locked.slice(nextUp.length);
+      return '<div style="' + grid + '">' + earned.concat(nextUp).map(tile).join('') + '</div>' +
+        (rest.length ? '<details style="margin-top:6px"><summary class="small" style="cursor:pointer;color:var(--blue)">See all ' + TBADGES.length + ' badges</summary><div style="' + grid + ';margin-top:6px">' + rest.map(tile).join('') + '</div></details>' : '');
+    })();
+}
+function bindBadges(root, email) {
+  $$('[data-bdg]', root).forEach(function (c) { c.onclick = function () {
+    var b = TBADGES.filter(function (x) { return x[0] === c.dataset.bdg; })[0], on = badgeInfo(email).got.indexOf(b) >= 0;
+    toast(b[1] + ' ' + b[2] + (on ? ': earned.' : ': ' + b[3]), 3200);
+  }; });
+}
+/* New badges since this athlete last looked: shown once on their phone. */
+function newBadgesFor(email) {
+  var key = 'f2ct-bdg-' + email, seen = {}; try { seen = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
+  var got = badgeInfo(email).got, fresh = got.filter(function (b) { return !seen[b[0]]; });
+  var first = !localStorage.getItem(key);
+  got.forEach(function (b) { seen[b[0]] = 1; }); try { localStorage.setItem(key, JSON.stringify(seen)); } catch (e) {}
+  return first ? [] : fresh;
+}
+/* Team board: ranks effort, not speed (practices this week, then streak, then points), same rule as the main app. */
+function teamBoard() {
+  var rows = athletes().map(function (a) { var bi = badgeInfo(a.email); return { a: a, bi: bi }; }).sort(function (x, y) { return y.bi.s.wkN - x.bi.s.wkN || y.bi.s.streak - x.bi.s.streak || y.bi.pts - x.bi.pts; });
+  openSheet('🏅 Team board', '<p class="muted small" style="margin-top:0">Ranked by effort: practices this week, then practices in a row, then points. Tap a name for their page.</p><div class="pilist">' + rows.map(function (r, i) {
+    return '<div class="pirow" data-bpa="' + esc(r.a.email) + '"><span class="ic" style="font-weight:800">' + (i + 1) + '</span><div class="tx"><div class="t">' + esc(r.a.name) + ' <span class="muted small">Lv ' + r.bi.level + '</span></div><div class="s">' + r.bi.s.wkN + ' this week · ' + r.bi.s.streak + ' in a row · 🏅 ' + r.bi.got.length + ' · ' + r.bi.pts + ' pts</div></div><span class="chev">›</span></div>';
+  }).join('') + '</div>', function (bd) { $$('[data-bpa]', bd).forEach(function (el) { el.onclick = function () { closeSheet(); if (isCoach()) athleteView(el.dataset.bpa); }; }); });
+}
+
 /* ---------------------------------------------------------------- team */
 function rTeam() {
   var ath = athletes(), t = localDay();
   var kids = (D.me.parentOf || []).map(person).filter(Boolean);
   var h = '<div class="row2"><button class="btn" id="addp">+ Add someone</button><button class="btn alt" id="att">Attendance</button></div>';
+  h += '<div class="pilist" style="margin-top:8px"><div class="pirow" id="tboard"><span class="ic">🏅</span><div class="tx"><div class="t">Team board</div><div class="s">Badges, levels and who\'s putting in the work</div></div><span class="chev">›</span></div></div>';
   if (kids.length) h += '<h2>Your kids</h2><div class="pilist">' + kids.map(function (k) { return '<div class="pirow" data-pa="' + esc(k.email) + '"><span class="ic">⭐</span><div class="tx"><div class="t">' + esc(k.name) + '</div><div class="s">Tap for their times, workouts and notes</div></div><span class="chev">›</span></div>'; }).join('') + '</div>';
   h += '<div class="pilist" style="margin-top:10px">' + '<div class="pirow" id="shareApp"><span class="ic">📲</span><div class="tx"><div class="t">Share the app</div><div class="s">QR code for new athletes and parents to scan</div></div><span class="chev">›</span></div>' + '</div>';
   var groups = ['(No group)'].concat(D.groups), by = {};
@@ -1492,6 +1589,7 @@ function rTeam() {
   $('#att').onclick = function () { attendanceSheet(t); };
   $$('[data-p]').forEach(function (el) { el.onclick = function () { personSheet(el.dataset.p); }; });
   $$('[data-pa]').forEach(function (el) { el.onclick = function () { athleteView(el.dataset.pa); }; });
+  var tb = $('#tboard'); if (tb) tb.onclick = teamBoard;
 }
 function personForm(pre) {
   pre = pre || {};
