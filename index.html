@@ -52,7 +52,7 @@ nav button .badge{position:absolute;top:5px;left:55%;background:var(--red);color
 .sheet .bd{overflow:auto;padding:10px 12px calc(18px + env(safe-area-inset-bottom))}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));background:#08101d;color:#fff;border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:40;font-size:14px;max-width:90%}
 .reps{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.reps input{width:76px;text-align:center;padding:9px 4px}
-.chk{display:flex;align-items:center;gap:8px;font-size:15px;margin:8px 0}.ts{display:flex;gap:8px}.ts>div{flex:1;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:7px 10px;min-width:0}.ts .k{font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}.ts .v{font-size:20px;font-weight:900;line-height:1.15;color:var(--text)}.ts .bt .v{color:var(--blue2)}.ts .d{font-size:11px;color:var(--dim)}.ts .pr{display:inline-block;margin-left:6px;font-size:10px;font-weight:800;padding:1px 6px;border-radius:6px;background:var(--blue);color:#fff;vertical-align:middle}.ts0{font-size:13px;color:var(--dim);background:var(--card2);border:1px dashed var(--line);border-radius:12px;padding:8px 10px}.ttr{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0}.ttr .chk{margin:0 0 8px;font-weight:700}.chk input{width:22px;height:22px;accent-color:var(--blue)}
+.chk{display:flex;align-items:center;gap:8px;font-size:15px;margin:8px 0}.ts{display:flex;gap:6px;flex-shrink:0}.ts>div{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:4px 8px;min-width:66px;text-align:center}.ts .k{font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}.ts .v{font-size:17px;font-weight:900;line-height:1.1;color:var(--text)}.ts .bt .v{color:var(--blue2)}.ts .d{font-size:10px;color:var(--dim);white-space:nowrap}.ts .pr{color:var(--blue2)}.ts0{font-size:12px;color:var(--dim);flex-shrink:0}.ttr{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;margin:6px 0}.ttr .chk{margin:0;flex:1;min-width:0;font-weight:700}.chk input{width:22px;height:22px;accent-color:var(--blue)}
 .seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1;min-width:44px;background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:8px 4px;font-size:14px}
 .seg button.on{background:var(--blue);border-color:var(--blue);color:var(--on);font-weight:700}
 .big{font-size:30px;font-weight:800}
@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.8.4';
+var BUILD='1.8.5';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -776,7 +776,7 @@ function dayMode(ws, withWarmup, resume) {
       (isBand(it) ? '' : heatBar(it.name)) + allDoneBtn() +
       chosen(w).map(function (a) {
         var vals = String((rs[a.email] || {}).values || '').split(',');
-        return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start">' + nameBlock(a) + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') + (drillEvent(it) ? '<div style="margin:8px 0">' + trialStatHtml(a.email, drillEvent(it)) + '</div>' : '') +
+        return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start">' + nameBlock(a) + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') + (drillEvent(it) ? '<div style="margin:8px 0;display:flex;justify-content:flex-end">' + trialStatHtml(a.email, drillEvent(it)) + '</div>' : '') +
           '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, q) { return '<input placeholder="' + (isBand(it) ? 'Set ' + (q + 1) : '#' + (q + 1)) + '" value="' + esc(isBand(it) ? (vals[q] || '') : pad2(vals[q])) + '" data-k="' + q + '" inputmode="' + (isBand(it) ? 'numeric' : 'decimal') + '">'; }).join('') + '</div>' + doneHtml((rs[a.email] || {}).done) + '</div>';
       }).join('') + nav(nextLabel()) +
       '<div style="text-align:center;margin-top:10px"><a href="#" id="who2" class="small">Change who\'s in this part</a></div>';
@@ -965,7 +965,7 @@ function itemSheet(w, i, showAll) {
     (isBand(it) ? '' : heatBar(it.name)) + allDoneBtn() +
     list.map(function (a) {
       var vals = String((rs[a.email] || {}).values || '').split(',');
-      return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;align-items:flex-start;gap:8px">' + nameBlock(a, true) + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') + (drillEvent(it) ? '<div style="margin:8px 0">' + trialStatHtml(a.email, drillEvent(it)) + '</div>' : '') +
+      return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;align-items:flex-start;gap:8px">' + nameBlock(a, true) + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') + (drillEvent(it) ? '<div style="margin:8px 0;display:flex;justify-content:flex-end">' + trialStatHtml(a.email, drillEvent(it)) + '</div>' : '') +
         '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input placeholder="' + (isBand(it) ? 'Set ' + (k + 1) : '#' + (k + 1)) + '" value="' + esc(isBand(it) ? (vals[k] || '') : pad2(vals[k])) + '" data-k="' + k + '" inputmode="' + (isBand(it) ? 'numeric' : 'decimal') + '">'; }).join('') + '</div>' + doneHtml((rs[a.email] || {}).done) + '</div>';
     }).join('') + (list.length ? '<p class="muted small">Type each rep\'s time (like 7.8). It saves as you go.</p>' : '<div class="card muted">Nobody to show.</div>');
   openSheet(it.name, h, function (bd) {
@@ -1091,7 +1091,7 @@ function timeTrial(opts) {
     if (!TT.queue.length) return finished();
     function laneSel(i) {
       var opts = '<option value="">Empty</option>' + TT.queue.map(function (e) { return '<option value="' + esc(e) + '"' + (lanes[i] === e ? ' selected' : '') + '>' + esc(person(e).name) + (TT.reruns[e] ? ' (rerun)' : '') + '</option>'; }).join('');
-      return '<div class="card" style="display:flex;align-items:center;gap:10px;padding:8px 10px"><b style="width:56px">Lane ' + (i + 1) + '</b><select data-l="' + i + '" style="flex:1">' + opts + '</select><span class="small" data-rest="' + i + '"></span></div>' + (lanes[i] ? '<div style="margin:-2px 0 10px">' + trialStatHtml(lanes[i], TT.ev) + '</div>' : '');
+      return '<div class="card" style="display:flex;align-items:center;gap:10px;padding:8px 10px"><b style="width:56px">Lane ' + (i + 1) + '</b><select data-l="' + i + '" style="flex:1">' + opts + '</select><span class="small" data-rest="' + i + '"></span></div>' + (lanes[i] ? '<div style="margin:-2px 0 10px;display:flex;justify-content:flex-end">' + trialStatHtml(lanes[i], TT.ev) + '</div>' : '');
     }
     el.innerHTML = '<div class="top"><a href="#" id="bkl">‹ Runners</a><b style="color:var(--text)">' + esc(TT.ev) + ' · HEAT ' + (TT.done.length + 1) + '</b><span>' + TT.queue.length + ' to go</span></div>' +
       '<div style="display:flex;align-items:center;justify-content:space-between;margin:8px 0"><span class="small muted">Lane 1 is the inside lane.</span><span style="display:flex;align-items:center;gap:8px"><span class="small muted">Per heat</span><button class="btn alt sm" id="pm" style="width:40px">−</button><b style="font-size:18px;min-width:16px;text-align:center">' + per() + '</b><button class="btn alt sm" id="pp" style="width:40px">+</button></span></div>' + idx().map(laneSel).join('') +
@@ -1473,10 +1473,10 @@ function trialStat(email, ev) {
 }
 function trialStatHtml(email, ev) {
   var t = trialStat(email, ev);
-  if (!t) return '<div class="ts0">No ' + esc(String(ev).replace(/m$/, ' m')) + ' time yet</div>';
+  if (!t) return '<div class="ts0">No ' + esc(String(ev).replace(/m$/, ' m')) + ' yet</div>';
   var same = t.best === t.last;
-  return '<div class="ts"><div><div class="k">Last' + (same ? '<span class="pr">BEST</span>' : '') + '</div><div class="v">' + esc(t.last.mark) + '</div><div class="d">' + esc(niceDay(t.last.date)) + '</div></div>' +
-    '<div class="bt"><div class="k">Best</div><div class="v">' + esc(t.best.mark) + '</div><div class="d">' + esc(niceDay(t.best.date)) + '</div></div></div>';
+  return '<div class="ts"><div><div class="k">Last</div><div class="v">' + esc(t.last.mark) + '</div><div class="d">' + esc(niceDay(t.last.date)) + '</div></div>' +
+    '<div class="bt"><div class="k">Best</div><div class="v">' + esc(t.best.mark) + '</div><div class="d">' + (same ? '<span class="pr">★ last run</span>' : esc(niceDay(t.best.date))) + '</div></div></div>';
 }
 function drillEvent(it) { var m = /(\d{2,4})\s*m\b[^(]*trial/i.exec(it && it.name || ''); return m ? m[1] + 'm' : ''; }
 function tsecs(m) { var x = String(m).trim().match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/); return x ? Number(x[1] || 0) * 60 + Number(x[2]) : null; }
