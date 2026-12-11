@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.9.8';
+var BUILD='1.9.9';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -591,8 +591,8 @@ function restSecs(txt) { var m = String(txt || '').match(/(\d+(?:\.\d+)?)\s*(min
 function workoutMode(w) { if (w) dayMode([w], false); }
 function dayMode(ws, withWarmup, resume) {
   ws = (ws || []).filter(Boolean); if (!ws.length) return;
-  var t = localDay(), date = ws[0].date, started = Date.now(), restEnd = 0, k = 0, wuLogged = false;
-  if (resume) { started = resume.started || started; wuLogged = !!resume.wuLogged; }
+  var t = localDay(), date = ws[0].date, started = Date.now(), restEnd = 0, k = 0, wuLogged = false, wuDone = {};
+  if (resume) { started = resume.started || started; wuLogged = !!resume.wuLogged; (resume.wd || []).forEach(function (i) { wuDone[i] = 1; }); }
   var here = {}; D.attendance.forEach(function (a) { if (a.date === date && a.present) here[a.athlete] = 1; });
   var tookAtt = Object.keys(here).length > 0, picks = {}, asked = {}, showAll = false;
   var steps = [];
@@ -719,7 +719,7 @@ function dayMode(ws, withWarmup, resume) {
     $('#bk', el).onclick = function () { restEnd = 0; k = -1; draw(); };
     var pv = $('#pv', el); if (pv) pv.onclick = function () { restEnd = 0; if (k > 0) { k--; draw(true); } };
     $('#nx', el).onclick = function () {
-      restEnd = 0;
+      restEnd = 0; if (steps[k] && steps[k].wu) wuDone[k] = 1;
       if (steps[k].wu && (k === steps.length - 1 || !steps[k + 1].wu)) logWarm();
       if (k < steps.length - 1 && !(steps[k].wu && !steps[k + 1].wu)) { k++; draw(); } else { k = -1; draw(); }   // after the warmup or the last drill, back to the list
     };
@@ -729,10 +729,10 @@ function dayMode(ws, withWarmup, resume) {
   function drawJog(m) {
     var list = athletes().filter(function (a) { return !tookAtt || here[a.email]; }), ev = '800 m jog (warmup)';
     var have = {}; D.times.forEach(function (x) { if (x.event === ev && x.date === date) { have[x.athlete] = x.mark; JOG[x.athlete] = JOG[x.athlete] || x.id; } });
-    el.innerHTML = head('Warmup · ' + m.block) + '<div class="nm" style="font-size:24px">' + esc(m.name) + '</div><div class="dose" style="font-size:18px">' + esc(m.dose) + '</div><div class="muted small" style="margin:4px 0 8px">' + esc(m.cues) + '</div>' + heatBar(m.name) + allDoneBtn(true) +
+    el.innerHTML = head('Warmup · ' + m.block) + wuStrip() + '<div class="nm" style="font-size:24px">' + esc(m.name) + '</div><div class="dose" style="font-size:18px">' + esc(m.dose) + '</div><div class="muted small" style="margin:4px 0 8px">' + esc(m.cues) + '</div>' + heatBar(m.name) + allDoneBtn(true) +
       list.map(function (a) { return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start">' + nameBlock(a) + swHtml() + '</div><div class="reps"><input placeholder="time" value="' + esc(have[a.email] || '') + '" data-k="0" inputmode="decimal"></div></div>'; }).join('') +
       nav(nextLabel()) + '<div style="text-align:center;margin-top:10px"><a href="#" id="qt" class="small">Stop workout</a></div>';
-    el.scrollTop = 0; bindNav(); setTimeout(function () { bindHeat(el); }, 0); bindAllDone(el, true);
+    el.scrollTop = 0; bindNav(); bindStrip(); setTimeout(function () { bindHeat(el); }, 0); bindAllDone(el, true);
     $$('[data-a]', el).forEach(function (card) {
       var em = card.dataset.a, timer = null; bindSw(card);
       $('[data-k]', card).addEventListener('input', function () {
@@ -748,20 +748,37 @@ function dayMode(ws, withWarmup, resume) {
       });
     });
   }
+  function wuStrip() {
+    var idx = []; steps.forEach(function (s, i) { if (s.wu) idx.push(i); });
+    var n = idx.length, done = idx.filter(function (i) { return wuDone[i]; }).length, pos = idx.indexOf(k) + 1;
+    return '<div style="margin:0 0 10px"><div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:var(--dim);margin-bottom:6px"><span>Move ' + pos + ' of ' + n + '</span><span>' + done + ' done</span></div>' +
+      '<div id="wus" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none">' + idx.map(function (i) {
+        var cur = i === k, dn = wuDone[i];
+        return '<button data-wj="' + i + '" style="flex:0 0 auto;border-radius:99px;padding:6px 11px;font:700 12px var(--body);white-space:nowrap;border:1px solid ' + (cur ? 'var(--blue)' : 'var(--line)') + ';background:' + (cur ? 'var(--blue)' : dn ? 'var(--card2)' : 'transparent') + ';color:' + (cur ? '#fff' : dn ? 'var(--green)' : 'var(--text)') + '">' + (dn && !cur ? '✓ ' : '') + esc(steps[i].wu.name) + '</button>';
+      }).join('') + '</div></div>';
+  }
+  function bindStrip() {
+    $$('[data-wj]', el).forEach(function (b) { b.onclick = function () { restEnd = 0; if (steps[k] && steps[k].wu && Number(b.dataset.wj) > k) wuDone[k] = 1; k = Number(b.dataset.wj); draw(true); }; });
+    var c = $('[data-wj="' + k + '"]', el), box = $('#wus', el); if (c && box) box.scrollLeft = c.offsetLeft - box.clientWidth / 2 + c.offsetWidth / 2;
+  }
+  function demoBtn(m) {
+    return '<div style="margin-top:14px">' + (m.video ? '<button class="btn alt sm" id="vid">▶ Watch the team demo</button>' :
+      '<a class="btn alt sm" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=' + encodeURIComponent(m.name + ' track warm up drill') + '">▶ Find a demo video</a>') + '</div>';
+  }
   function drawWu(m) {
     if (/800|jog/i.test(m.name)) return drawJog(m);
     var firstWork = steps.findIndex(function (s) { return !s.wu; });
-    el.innerHTML = head('Warmup · ' + m.block) +
+    el.innerHTML = head('Warmup · ' + m.block) + wuStrip() +
       '<div class="nm">' + esc(m.name) + '</div><div class="dose">' + esc(m.dose) + '</div><div class="cue">' + esc(m.cues) + '</div>' +
-      (m.video ? '<div style="margin-top:14px"><button class="btn alt sm" id="vid">▶ Watch the demo</button></div>' : '') +
+      demoBtn(m) +
       '<div class="clock" style="margin-top:auto">' + '<span class="wclk"></span></div>' + nav(nextLabel()) +
       '<div style="text-align:center;margin-top:10px">' + (firstWork > 0 ? '<a href="#" id="skip" class="small">Skip the rest of the warmup</a> · ' : '') + '<a href="#" id="qt" class="small">Stop workout</a></div>';
-    el.scrollTop = 0; bindNav();
+    el.scrollTop = 0; bindNav(); bindStrip();
     var v = $('#vid', el); if (v) v.onclick = function () { moveSheet(m.order); };
     var sk = $('#skip', el); if (sk) sk.onclick = function (e) { e.preventDefault(); logWarm(); k = -1; draw(); };
   }
   function draw(back) {
-    RUN = { kind: 'day', ids: ws.map(function (w) { return w.id; }), withWarmup: !!withWarmup, k: k, started: started, wuLogged: wuLogged, day: localDay() }; saveRun(); trap();
+    RUN = { kind: 'day', ids: ws.map(function (w) { return w.id; }), withWarmup: !!withWarmup, k: k, started: started, wuLogged: wuLogged, wd: Object.keys(wuDone).map(Number), day: localDay() }; saveRun(); trap();
     if (k < 0) return drawList();
     var s = steps[k];
     if (s.wu) return drawWu(s.wu);
