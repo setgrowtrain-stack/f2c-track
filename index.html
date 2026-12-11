@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='2.0.5';
+var BUILD='2.0.6';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1410,7 +1410,8 @@ function timeTrial(opts) {
       '<div class="card small" id="tip" style="margin-top:4px"></div>' +
       (LNK.role === 'finish' ? '<div class="card small" id="lst" style="margin-top:4px">' + lnkStatus() + '</div>' : '') +
       '<div style="position:sticky;bottom:0;z-index:3;background:var(--bg);padding:8px 0 4px"><button class="btn wide" id="go" style="min-height:72px;font-size:' + (LNK.role === 'finish' ? '22' : '30') + 'px;font-weight:900">' + (LNK.role === 'finish' ? 'CAMERA ON · WAIT FOR GO' : 'GO') + '</button></div>' +
-      '<div class="row2" style="margin-top:10px"><button class="btn alt sm" id="sw">Switch event</button><button class="btn alt sm" id="end">End trials</button></div>';
+      '<button class="btn alt wide" id="nt" style="margin-top:10px">✓ They ran it, no time</button>' +
+      '<div class="row2" style="margin-top:8px"><button class="btn alt sm" id="sw">Switch event</button><button class="btn alt sm" id="end">End trials</button></div>';
     function refreshRest() {
       var waits = [];
       idx().forEach(function (i) {
@@ -1427,6 +1428,21 @@ function timeTrial(opts) {
     camOn().catch(function () {});   // ask for the camera now so Go starts recording instantly
     $('#go', el).onclick = function () { tiltOn(); if (!lanes.some(Boolean)) return toast('Put someone in a lane.'); run(); };
     $('#sw', el).onclick = function () { clearInterval(tick); setup(); };
+    $('#nt', el).onclick = function () {   // check the heat off without times
+      if (!lanes.some(Boolean)) return toast('Put someone in a lane.');
+      var now = Date.now();
+      lanes.forEach(function (e) {
+        if (!e) return;
+        TT.queue = TT.queue.filter(function (x) { return x !== e; }); TT.runs.push({ a: e, ev: TT.ev, at: now });
+        if (WK) {
+          var old = resultsForItem(WK.w.id, WK.k).filter(function (r) { return r.athlete === e; })[0] || {};
+          var vals = String(old.values || '').split(','); while (vals.length < TT.reps) vals.push('');
+          if (!vals[TT.rep - 1]) vals[TT.rep - 1] = '✓';
+          logResultSafe({ workoutId: WK.w.id, athlete: e, item: WK.k, values: vals.join(','), done: vals.every(function (v) { return v.trim(); }), note: old.note || '' }).catch(function () {});
+        }
+      });
+      TT.done.push(lanes.slice()); ttSave(); toast('Heat ' + TT.done.length + ' checked off.', 1500); heat();
+    };
     $('#pm', el).onclick = function () { setPer(per() - 1); heat(); };
     $('#pp', el).onclick = function () { setPer(per() + 1); heat(); };
     $('#bkl', el).onclick = function (e) { e.preventDefault(); clearInterval(tick); setup(); };
