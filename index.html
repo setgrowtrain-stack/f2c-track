@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.9.0';
+var BUILD='1.9.1';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1037,6 +1037,40 @@ function ttNeeds(email, ev) {   // seconds of rest still needed before this athl
 }
 function mmss(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2); }
 function fmtT(sec) { return sec >= 60 ? Math.floor(sec / 60) + ':' + ('0' + (sec % 60).toFixed(2)).slice(-5) : sec.toFixed(2); }
+/* ------------------------------------------------------------ two-phone start
+   One phone is the Starter (taps GO), the other is the Finish camera. GO travels through a small message relay.
+   Only timestamps go over it, never names. The finish phone learns the clock difference between the two phones
+   with a few ping/pong messages and uses the moment of the starter's tap, not the moment the message arrives. */
+var LNK = { role: '', es: null, off: null, rtt: null, seen: {}, last: 0, peer: 0, on: {} };
+function lnkTopic() { var h = 0, x = API_URL + '|f2c'; for (var i = 0; i < x.length; i++) h = (h * 31 + x.charCodeAt(i)) | 0; return 'f2ct-' + (h >>> 0).toString(36) + '-start'; }
+function lnkSend(o) { o.from = LNK.me; return fetch('https://ntfy.sh/' + lnkTopic(), { method: 'POST', body: JSON.stringify(o) }).catch(function () {}); }
+function lnkOpen(role) {
+  LNK.role = role; LNK.me = LNK.me || Math.random().toString(36).slice(2, 8);
+  try { localStorage.setItem('f2ct-role', role); } catch (e) {}
+  if (LNK.es) return;
+  LNK.es = new EventSource('https://ntfy.sh/' + lnkTopic() + '/sse?since=' + Math.floor(Date.now() / 1000));
+  LNK.es.onmessage = function (ev) {
+    var m; try { m = JSON.parse(JSON.parse(ev.data).message); } catch (e) { return; }
+    if (!m || m.from === LNK.me || (m.id && LNK.seen[m.id])) return; if (m.id) LNK.seen[m.id] = 1;
+    LNK.peer = Date.now();
+    if (m.k === 'ping' && LNK.role === 'start') lnkSend({ k: 'pong', id: 'p' + m.id, a: m.a, b: Date.now(), to: m.from });
+    if (m.k === 'pong' && LNK.role === 'finish' && m.to === LNK.me) {
+      var c = Date.now(), rtt = c - m.a;
+      if (LNK.rtt == null || rtt < LNK.rtt || Date.now() - LNK.last > 120000) { LNK.rtt = rtt; LNK.off = m.b - (m.a + c) / 2; LNK.last = Date.now(); }
+    }
+    (LNK.on[m.k] || []).forEach(function (f) { try { f(m); } catch (e) {} });
+    (LNK.on.any || []).forEach(function (f) { try { f(m); } catch (e) {} });
+  };
+}
+function lnkClose() { if (LNK.es) LNK.es.close(); LNK.es = null; LNK.role = ''; LNK.on = {}; LNK.off = null; LNK.rtt = null; try { localStorage.removeItem('f2ct-role'); } catch (e) {} }
+function lnkSync(n) { n = n || 5; for (var i = 0; i < n; i++) setTimeout(function () { lnkSend({ k: 'ping', id: Math.random().toString(36).slice(2), a: Date.now() }); }, i * 700); }
+function lnkListen(k, f) { (LNK.on[k] = LNK.on[k] || []).push(f); }
+function lnkStatus() {
+  var alive = Date.now() - LNK.peer < 15000;
+  if (LNK.role === 'finish') return LNK.off == null ? (alive ? 'Starter found, syncing clocks…' : 'Looking for the starter phone…') : '🔗 Linked to starter · clocks within ' + Math.max(10, Math.round(LNK.rtt / 2)) + ' ms';
+  return alive ? '🔗 Finish camera connected' : 'Waiting for the finish camera phone…';
+}
+
 function timeTrial(opts) {
   opts = opts || {};
   ttLoad();
@@ -1059,6 +1093,7 @@ function timeTrial(opts) {
       (TT && ((TT.queue && TT.queue.length) || (TT.runs && TT.runs.length)) && !opts.emails ? '<button class="btn alt" id="ttclr" style="flex:0 0 auto;padding:0 14px">Clear</button>' : '') + '</div>' +
       '<label>Event</label><div class="seg" id="ev">' + evs.map(function (e) { return '<button data-v="' + e + '">' + e + '</button>'; }).join('') + '</div>' +
       '<label>Runners per heat</label><div class="seg" id="per" style="display:grid;grid-template-columns:repeat(9,1fr);gap:5px">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button data-n="' + n + '" style="min-width:0;padding:10px 0"' + (n === per() ? ' class="on"' : '') + '>' + n + '</button>'; }).join('') + '</div>' +
+      '<label>Phones</label><div class="seg" id="role"><button data-v="">One phone</button><button data-v="finish">Finish camera</button><button data-v="start">Starter</button></div><div class="small muted" id="roletip" style="margin-top:4px"></div>' +
       '<label>Make heats</label><div class="seg" id="seed"><button data-v="time">Group by time</button><button data-v="list">In list order</button></div>' +
       '<div class="small muted" id="seedtip" style="margin-top:4px"></div>' +
       '<label>Who is running?</label><div class="row2" style="margin-bottom:6px"><button class="btn alt sm" id="all">Everyone</button><button class="btn alt sm" id="none">Clear</button></div>' +
@@ -1073,6 +1108,13 @@ function timeTrial(opts) {
     showLt();
     $('#x', el).onclick = function (e) { e.preventDefault(); close(); };
     $$('#per button', el).forEach(function (b) { b.onclick = function () { $$('#per button', el).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); setPer(Number(b.dataset.n)); }; });
+    var ROLE = LNK.role || '';
+    function roleTip() { $('#roletip', el).textContent = ROLE === 'finish' ? 'This phone films the finish. The other coach picks Starter on their phone. GO on their phone starts the clock here.' : ROLE === 'start' ? 'This phone only starts the clock. The other coach sets up heats and the camera.' : 'This phone does the start and the finish.'; }
+    $$('#role button', el).forEach(function (b) { if (b.dataset.v === ROLE) b.classList.add('on'); b.onclick = function () {
+      $$('#role button', el).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); ROLE = b.dataset.v;
+      if (!ROLE) lnkClose(); else if (ROLE === 'start') { lnkOpen('start'); return starter(); } else { lnkOpen('finish'); lnkSync(); }
+      roleTip(); }; });
+    roleTip();
     var SEED = localStorage.getItem('f2ct-seed') || 'time';
     function seedTip() { $('#seedtip', el).textContent = SEED === 'time' ? 'Runners with close best times run together. Slowest heat first, fastest heat last. No time yet goes first.' : 'Heats go in the order of the list below.'; }
     $$('#seed button', el).forEach(function (b) { if (b.dataset.v === SEED) b.classList.add('on'); b.onclick = function () { $$('#seed button', el).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); SEED = b.dataset.v; try { localStorage.setItem('f2ct-seed', SEED); } catch (e) {} seedTip(); }; });
@@ -1094,6 +1136,24 @@ function timeTrial(opts) {
       TT = { day: localDay(), ev: ev, queue: q, done: [], reruns: {}, runs: runs || [] }; ttSave(); heat();
     };
   }
+  function starter() {
+    clearInterval(tick);
+    el.innerHTML = '<div class="top"><a href="#" id="bk">‹ Back</a><b style="color:var(--text)">STARTER</b><span style="width:52px"></span></div>' +
+      '<div class="card small" id="lst" style="margin:8px 0">' + lnkStatus() + '</div>' +
+      '<div class="small muted" style="margin-bottom:8px">Tap GO right as you say "Go". The finish camera starts its clock from the moment of your tap.</div>' +
+      '<button class="btn wide" id="sgo" style="min-height:220px;font-size:54px;font-weight:900">GO</button>' +
+      '<div id="sst" class="small" style="text-align:center;margin:10px 0;min-height:18px"></div>' +
+      '<button class="btn alt wide" id="srec">False start (recall)</button>';
+    tick = setInterval(function () { var x = $('#lst', el); if (x) x.innerHTML = lnkStatus(); }, 1000);
+    $('#bk', el).onclick = function (e) { e.preventDefault(); clearInterval(tick); lnkClose(); setup(); };
+    $('#sgo', el).onclick = function () {
+      var t = Date.now(), id = 'g' + t.toString(36) + LNK.me;
+      lnkSend({ k: 'go', id: id, t: t }); setTimeout(function () { lnkSend({ k: 'go', id: id, t: t }); }, 400);
+      try { navigator.vibrate && navigator.vibrate(120); } catch (e) {}
+      $('#sst', el).innerHTML = '<b style="color:var(--green)">GO sent</b> at ' + new Date(t).toLocaleTimeString();
+    };
+    $('#srec', el).onclick = function () { lnkSend({ k: 'recall', id: 'r' + Date.now().toString(36) + LNK.me }); $('#sst', el).innerHTML = '<b style="color:var(--yellow)">Recall sent.</b> The finish camera resets for a restart.'; };
+  }
   function nextThree() {   // rested athletes first, in running order; resting ones only if nobody else is left
     var q = TT.queue.map(function (e, i) { return { e: e, i: i, n: ttNeeds(e, TT.ev) }; });
     q.sort(function (a, b) { return (a.n > 0) - (b.n > 0) || a.i - b.i; });
@@ -1110,7 +1170,8 @@ function timeTrial(opts) {
     el.innerHTML = '<div class="top"><a href="#" id="bkl">‹ Runners</a><b style="color:var(--text)">' + esc(TT.ev) + ' · HEAT ' + (TT.done.length + 1) + '</b><span>' + TT.queue.length + ' to go</span></div>' +
       '<div style="display:flex;align-items:center;justify-content:space-between;margin:8px 0"><span class="small muted">Lane 1 is the inside lane.</span><span style="display:flex;align-items:center;gap:8px"><span class="small muted">Per heat</span><button class="btn alt sm" id="pm" style="width:40px">−</button><b style="font-size:18px;min-width:16px;text-align:center">' + per() + '</b><button class="btn alt sm" id="pp" style="width:40px">+</button></span></div>' + idx().map(laneSel).join('') +
       '<div class="card small" id="tip" style="margin-top:4px"></div>' +
-      '<button class="btn wide" id="go" style="min-height:110px;font-size:34px;font-weight:900;margin-top:6px">GO</button>' +
+      (LNK.role === 'finish' ? '<div class="card small" id="lst" style="margin-top:4px">' + lnkStatus() + '</div>' : '') +
+      '<button class="btn wide" id="go" style="min-height:110px;font-size:' + (LNK.role === 'finish' ? '26' : '34') + 'px;font-weight:900;margin-top:6px">' + (LNK.role === 'finish' ? 'CAMERA ON · WAIT FOR GO' : 'GO') + '</button>' +
       '<div class="row2" style="margin-top:10px"><button class="btn alt sm" id="sw">Switch event</button><button class="btn alt sm" id="end">End trials</button></div>';
     function refreshRest() {
       var waits = [];
@@ -1131,6 +1192,7 @@ function timeTrial(opts) {
     $('#pm', el).onclick = function () { setPer(per() - 1); heat(); };
     $('#pp', el).onclick = function () { setPer(per() + 1); heat(); };
     $('#bkl', el).onclick = function (e) { e.preventDefault(); clearInterval(tick); setup(); };
+    if (LNK.role === 'finish') { if (LNK.off == null || Date.now() - LNK.last > 120000) lnkSync(); var lt = setInterval(function () { var x = $('#lst', el); if (!x) return clearInterval(lt); x.innerHTML = lnkStatus(); }, 1000); }
     $('#end', el).onclick = function () { clearInterval(tick); finished(); };
   }
   var cam = null, rec = null, chunks = [], mime = '', raf = 0, XINGS = [];
@@ -1146,13 +1208,26 @@ function timeTrial(opts) {
     var started = Date.now();
     el.innerHTML = '<div class="top"><b style="color:var(--text)">' + esc(TT.ev) + ' · RUNNING</b><a href="#" id="ab">False start / restart</a></div>' +
       '<div style="position:relative;margin:8px 0"><canvas id="cv" style="width:100%;border-radius:12px;background:#000;display:block"></canvas><div id="recdot" class="small" style="position:absolute;top:8px;right:10px;color:#f05252;font-weight:700"></div></div>' +
+      (LNK.role === 'finish' ? '<div class="card small" id="wgo" style="margin:4px 0;font-weight:700;color:var(--yellow)">Waiting for GO from the starter…</div>' : '') +
       '<div class="small" id="xlist" style="margin:2px 0 4px;min-height:18px"></div>' +
       '<div class="small muted">Tap the picture to put the red line on the finish cone. Every time a runner breaks the line, the time is caught. Tap Stop after the last runner crosses.</div>' +
       '<button class="btn red wide" id="stop" style="min-height:90px;font-size:28px;font-weight:900;margin-top:8px">STOP</button>';
     var cv = $('#cv', el), ctx = cv.getContext('2d'), vid = document.createElement('video');
     vid.muted = true; vid.playsInline = true;
     var names = lanes.map(function (e, i) { return e ? 'L' + (i + 1) + ' ' + first(person(e).name) : ''; }).filter(String).join('   ');
-    go = performance.now();
+    var linked = LNK.role === 'finish';
+    go = linked ? 0 : performance.now();
+    if (linked) {
+      LNK.on.go = []; LNK.on.recall = [];
+      lnkListen('go', function (m) {
+        if (go) return;
+        var startMine = m.t - (LNK.off || 0);            // starter's tap, on this phone's clock
+        go = performance.now() - (Date.now() - startMine); started = startMine; XINGS = []; showX();
+        try { navigator.vibrate && navigator.vibrate(80); } catch (e) {}
+        var w = $('#wgo', el); if (w) w.textContent = LNK.off == null ? 'GO received (clocks not synced, times may run long)' : 'GO received';
+      });
+      lnkListen('recall', function () { go = 0; XINGS = []; showX(); var w = $('#wgo', el); if (w) w.textContent = 'Recall. Waiting for GO…'; });
+    }
     /* Finish line camera: watch a thin strip of the picture at the red line. When enough of it changes at once (a body), that's a crossing. */
     var lineX = 0.5; try { lineX = Number(localStorage.getItem('f2ct-line')) || 0.5; } catch (e) {}
     var sm = document.createElement('canvas'), sx = sm.getContext('2d', { willReadFrequently: true }), SW = 192, SH = 108;
@@ -1167,13 +1242,13 @@ function timeTrial(opts) {
       if (!bg || bg.length !== n) { bg = cur; return; }
       var ch = 0; for (k = 0; k < n; k++) if (Math.abs(cur[k] - bg[k]) > 30) ch++;
       var frac = ch / n;
-      if (!active && frac > 0.28 && frames > 15 && t - lastX > 0.15) { active = true; lastX = t; XINGS.push({ t: t, on: true }); showX(); }
+      if (!active && frac > 0.28 && frames > 15 && t - lastX > 0.15) { active = true; lastX = t; if (go && t > 0.5) { XINGS.push({ t: t, on: true }); showX(); } }
       else if (active && frac < 0.1) active = false;
       if (!active) for (k = 0; k < n; k++) bg[k] = bg[k] * 0.85 + cur[k] * 0.15;   // the empty scene slowly updates (light changes)
     }
     function showX() { var xl = $('#xlist', el); if (xl) xl.innerHTML = '<b style="color:#f05252">Crossings:</b> ' + XINGS.map(function (x) { return fmtT(Math.ceil(x.t * 100) / 100); }).join(' · '); }
     function draw() {
-      var t = (performance.now() - go) / 1000;
+      var t = go ? (performance.now() - go) / 1000 : 0;
       if (vid.videoWidth) {
         if (cv.width !== vid.videoWidth) { cv.width = vid.videoWidth; cv.height = vid.videoHeight; }
         ctx.drawImage(vid, 0, 0, cv.width, cv.height);
@@ -1182,7 +1257,7 @@ function timeTrial(opts) {
       } else { cv.width = 640; cv.height = 360; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); }
       var fs = Math.round(cv.height / 9);
       ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, 0, cv.width, fs * 1.7);
-      ctx.fillStyle = '#5ccfe9'; ctx.font = '800 ' + fs + 'px Arial'; ctx.textBaseline = 'top'; ctx.fillText(fmtT(t), fs * 0.3, fs * 0.15);
+      ctx.fillStyle = '#5ccfe9'; ctx.font = '800 ' + fs + 'px Arial'; ctx.textBaseline = 'top'; ctx.fillText(go ? fmtT(t) : 'WAIT FOR GO', fs * 0.3, fs * 0.15);
       ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.round(fs * 0.42) + 'px Arial'; ctx.fillText(TT.ev + ' heat ' + (TT.done.length + 1) + '   ' + names, fs * 0.3, fs * 1.18);
       raf = requestAnimationFrame(draw);
     }
@@ -1197,7 +1272,7 @@ function timeTrial(opts) {
       rec.start(500); $('#recdot', el).textContent = '● REC';
     }).catch(function (e) { $('#recdot', el).textContent = 'No camera: ' + e.message; });
     $('#ab', el).onclick = function (e) { e.preventDefault(); stopRec(function () { chunks = []; heat(); }); };
-    $('#stop', el).onclick = function () { var end = (performance.now() - go) / 1000; stopRec(function (blob) { review(started, blob, end); }); };
+    $('#stop', el).onclick = function () { var end = go ? (performance.now() - go) / 1000 : 0; stopRec(function (blob) { review(started, blob, end); }); };
   }
   function stopRec(cb) {
     cancelAnimationFrame(raf);
@@ -1279,6 +1354,8 @@ function timeTrial(opts) {
       '<div class="row2"><button class="btn" id="nx">Next event</button><button class="btn alt" id="cl">Close</button></div>';
     $('#nx', el).onclick = setup; $('#cl', el).onclick = close;
   }
+  var sr = ''; try { sr = localStorage.getItem('f2ct-role') || ''; } catch (e) {}
+  if (sr && !opts.emails) { lnkOpen(sr); if (sr === 'start') return starter(); lnkSync(); }
   setup();
 }
 
