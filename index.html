@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.7.1';
+var BUILD='1.7.2';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -468,9 +468,9 @@ function rWorkouts() {
     h += dayPicker(list, sel, t);
     if (day.length && sel === t) h += '<div class="card" style="margin-top:8px"><button class="btn wide" id="startDay">▶ Start today\'s workout</button><div class="muted small" style="margin-top:6px">Attendance, the full warmup with the 800 m jog, then every part below in order.</div></div>';
     h += (day.length ? byDate(day, null) : '<h2>' + (sel === t ? 'Today' : esc(niceDay(sel))) + '</h2>' + '<div class="card muted">Nothing posted for ' + (sel === t ? 'today' : 'this day') + '.</div>');
-    h += '<div class="row2" style="margin-top:12px"><button class="btn alt" id="ask">✨ Have Claude build it</button><button class="btn alt" id="nw">+ Write my own</button></div>';
+    h += '<div class="row2" style="margin-top:12px"><button class="btn alt" id="ask">✨ Have Fit 2 Compete build it</button><button class="btn alt" id="nw">+ Build it on my own</button></div>';
     if (rq.length) h += '<div class="pilist" style="margin-top:8px">' + rq.map(function (r) {
-      return '<div class="pirow" data-rq="' + esc(r.id) + '"><span class="ic">⏳</span><div class="tx"><div class="t">' + esc(niceDay(r.date)) + ' · Claude is building it</div><div class="s">' + esc(r.goal || '') + '</div></div><span class="chev">›</span></div>';
+      return '<div class="pirow" data-rq="' + esc(r.id) + '"><span class="ic">⏳</span><div class="tx"><div class="t">' + esc(niceDay(r.date)) + ' · Fit 2 Compete is building it</div><div class="s">' + esc(r.goal || '') + '</div></div><span class="chev">›</span></div>';
     }).join('') + '</div>';
   } else {
     var e = D.me.email, gs = groupsOf(e);
@@ -491,24 +491,24 @@ function rWorkouts() {
 }
 function askClaude() {
   var n = athletes().length;
-  openSheet('Have Claude build a session', '<p class="muted small" style="margin-top:0">Type what you want the day to do. Claude builds the full session from sprint research and your athletes\' times, and it shows up here, usually within the hour. Warmup and the 800 m jog are always added first, so plan the time after that.</p>' +
+  openSheet('Have Fit 2 Compete build it', '<p class="muted small" style="margin-top:0">Type what you want the day to do. Fit 2 Compete builds the full session from sprint research and your athletes\' times, and it shows up here, usually within the hour. Warmup and the 800 m jog are always added first, so plan the time after that.</p>' +
     '<div class="row2"><div><label>Date</label><input type="date" id="rd" value="' + addDays(localDay(), 1) + '"></div><div><label>Group</label><select id="rg">' + ['All'].concat(D.groups).map(function (g) { return '<option>' + g + '</option>'; }).join('') + '</select></div></div>' +
     '<label>Minutes after warmup</label><div class="seg" id="rm">' + [45, 60, 75, 90].map(function (m) { return '<button data-v="' + m + '"' + (m === 90 ? ' class="on"' : '') + '>' + m + '</button>'; }).join('') + '</div>' +
     '<label>What are we trying to accomplish?</label><textarea id="rgo" placeholder="Example: acceleration and block starts for sprinters, light day before Saturday\'s meet. About ' + (n || 15) + ' kids, no spikes."></textarea>' +
-    '<div style="margin-top:12px"><button class="btn wide" id="go">Send to Claude</button></div>', function (bd) {
+    '<div style="margin-top:12px"><button class="btn wide" id="go">Build it</button></div>', function (bd) {
       var mins = 90;
       $$('#rm button', bd).forEach(function (b) { b.onclick = function () { $$('#rm button', bd).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); mins = Number(b.dataset.v); }; });
       $('#go', bd).onclick = function () {
         var b = this; b.disabled = true;
         authed('requestSession', { date: $('#rd', bd).value, group: $('#rg', bd).value, minutes: mins, goal: $('#rgo', bd).value })
-          .then(function () { closeSheet(); toast('Sent. Claude will post the session here, usually within the hour.', 3500); TAB = 'workouts'; refresh(); })
+          .then(function () { closeSheet(); toast('Sent. The session will show up here, usually within the hour.', 3500); TAB = 'workouts'; refresh(); })
           .catch(function (e) { fail(e); b.disabled = false; });
       };
     });
 }
 function requestSheet(id) {
   var r = (D.requests || []).filter(function (x) { return x.id === id; })[0]; if (!r) return;
-  openSheet('Waiting on Claude', '<div class="muted">' + esc(niceDay(r.date)) + ' · ' + esc(r.group) + ' · ' + r.minutes + ' min</div><p>' + esc(r.goal) + '</p><p class="muted small">Claude checks for new requests every hour from 6 AM to 10 PM.</p><button class="btn red sm" id="cx">Cancel this request</button>', function (bd) {
+  openSheet('Being built', '<div class="muted">' + esc(niceDay(r.date)) + ' · ' + esc(r.group) + ' · ' + r.minutes + ' min</div><p>' + esc(r.goal) + '</p><p class="muted small">New requests are built every hour from 6 AM to 10 PM.</p><button class="btn red sm" id="cx">Cancel this request</button>', function (bd) {
     $('#cx', bd).onclick = function () { authed('cancelRequest', id).then(function () { closeSheet(); refresh(); }).catch(fail); };
   });
 }
@@ -562,7 +562,7 @@ function openWorkout(id, email) {
 
 function coachWorkout(w) {
   var who = athletes().filter(function (a) { return w.group === 'All' || groupsOf(a.email).indexOf(w.group) >= 0; });
-  var h = '<div class="muted">' + esc(niceDay(w.date)) + ' · ' + esc(w.group) + ' · by ' + esc(w.by) + '</div>' +
+  var h = '<div class="muted">' + esc(niceDay(w.date)) + ' · ' + esc(w.group) + ' · by ' + esc(/^claude$/i.test(w.by) ? 'Fit 2 Compete' : w.by) + '</div>' +
     '<div class="pilist" style="margin-top:10px">' + w.items.map(function (it, i) { return liRow(w, i); }).join('') + '</div>' + (w.notes ? '<div class="card muted small">' + esc(w.notes) + '</div>' : '') +
     '<button class="btn wide" id="stw" style="margin:8px 0">▶ Start workout</button>' + '<div class="row2"><button class="btn alt sm" id="ed">Edit</button><button class="btn alt sm" id="dup">Copy to another day</button><button class="btn red sm" id="del">Delete</button></div>' +
     '<h3>Results</h3>' + (who.length ? who.map(function (a) {
@@ -1043,7 +1043,7 @@ function timeTrial() {
       '<label>Who is running? (in running order)</label><div class="row2" style="margin-bottom:6px"><button class="btn alt sm" id="all">Everyone</button><button class="btn alt sm" id="none">Clear</button></div>' +
       '<div id="who">' + ath.map(function (a) { return '<label class="chk" style="margin:4px 0"><input type="checkbox" data-e="' + esc(a.email) + '" checked> ' + esc(a.name) + ' <span class="muted small">' + esc(a.group) + '</span></label>'; }).join('') + '</div>' +
       (ath.length ? '' : '<p class="muted">Add athletes in the Team tab first.</p>') +
-      '<div class="card" style="margin-top:10px"><b>Coach notes</b><div class="small muted" style="margin-top:4px">Tap GO as you say "Go". The camera records with the clock on every frame. Point it across the finish cone and keep the cone in the picture; Claude reads each time at the frame the chest crosses. Tap Stop after the last runner. A tripod or something steady to lean on helps.<br>Rest: a rerun of the same 100 needs 6 minutes, a 200 needs 10, and moving from the 100 to the 200 needs 10. The app counts this for you.</div></div>' +
+      '<div class="card" style="margin-top:10px"><b>Coach notes</b><div class="small muted" style="margin-top:4px">Tap GO as you say "Go". The camera records with the clock on every frame. Point it across the finish cone and keep the cone in the picture; Each time is read from the frame where the chest crosses. Tap Stop after the last runner. A tripod or something steady to lean on helps.<br>Rest: a rerun of the same 100 needs 6 minutes, a 200 needs 10, and moving from the 100 to the 200 needs 10. The app counts this for you.</div></div>' +
       '<div style="margin-top:10px"><button class="btn wide" id="start">Start heats</button></div>';
     var ev = (TT && TT.ev) || '100m';
     $$('#ev button', el).forEach(function (b) { if (b.dataset.v === ev) b.classList.add('on'); b.onclick = function () { $$('#ev button', el).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); ev = b.dataset.v; }; });
@@ -1167,8 +1167,8 @@ function timeTrial() {
       var meta = { event: TT.ev, heat: heatNo, lanes: laneEmails, pulled: pulledNames };
       function send(b64) {
         toast(b64 ? 'Uploading video…' : 'Saving heat…', 2000);
-        authed('saveHeat', meta, b64 || '', (mime || 'video/webm').split(';')[0]).then(function () { toast('Heat ' + heatNo + ' saved' + (b64 ? ' with video. Claude will read the times.' : '.'), 2500); })
-          .catch(function (e) { toast('Heat ' + heatNo + ' upload failed: ' + e.message + '. Use "Also save video to this phone" and send it to Claude.', 6000); });
+        authed('saveHeat', meta, b64 || '', (mime || 'video/webm').split(';')[0]).then(function () { toast('Heat ' + heatNo + ' saved' + (b64 ? ' with video. The times will be read from it.' : '.'), 2500); })
+          .catch(function (e) { toast('Heat ' + heatNo + ' upload failed: ' + e.message + '. Use "Also save video to this phone" and send it to a coach.', 6000); });
       }
       if (blob) { var fr = new FileReader(); fr.onload = function () { send(String(fr.result).split(',')[1]); }; fr.readAsDataURL(blob); } else send('');
       heat();
