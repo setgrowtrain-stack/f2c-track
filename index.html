@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.8.2';
+var BUILD='1.8.3';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1040,7 +1040,12 @@ function timeTrial(opts) {
   opts = opts || {};
   ttLoad();
   var el = document.createElement('div'); el.className = 'wm'; el.id = 'tt'; el.style.overflow = 'auto'; document.body.appendChild(el);
-  var tick = null, go = 0, lanes = [null, null, null], marks = [null, null, null];
+  var PER = Number(localStorage.getItem('f2ct-per')) || 3;
+  function per() { return Math.max(1, Math.min(9, PER)); }
+  function idx() { var a = []; for (var i = 0; i < per(); i++) a.push(i); return a; }
+  function blank() { return idx().map(function () { return null; }); }
+  function setPer(n) { PER = Math.max(1, Math.min(9, n)); try { localStorage.setItem('f2ct-per', PER); } catch (e) {} }
+  var tick = null, go = 0, lanes = blank(), marks = blank();
   function close() { clearInterval(tick); camOff(); el.remove(); refresh(); }
   function setup() {
     var ath = athletes(), evs = ['60m', '100m', '200m', '400m', '800m'];
@@ -1048,6 +1053,7 @@ function timeTrial(opts) {
     if (opts.emails) ath = opts.emails.map(person).filter(Boolean).concat(ath.filter(function (a) { return opts.emails.indexOf(a.email) < 0; }));
     el.innerHTML = '<div class="top"><b style="color:var(--text)">' + (opts.emails ? 'FILM A HEAT' : 'TIME TRIALS') + '</b><a href="#" id="x">Close</a></div>' +
       '<label>Event</label><div class="seg" id="ev">' + evs.map(function (e) { return '<button data-v="' + e + '">' + e + '</button>'; }).join('') + '</div>' +
+      '<label>Runners per heat</label><div class="seg" id="per" style="display:grid;grid-template-columns:repeat(9,1fr);gap:5px">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button data-n="' + n + '" style="min-width:0;padding:10px 0"' + (n === per() ? ' class="on"' : '') + '>' + n + '</button>'; }).join('') + '</div>' +
       '<label>Who is running? (in running order)</label><div class="row2" style="margin-bottom:6px"><button class="btn alt sm" id="all">Everyone</button><button class="btn alt sm" id="none">Clear</button></div>' +
       '<div id="who">' + ath.map(function (a) { return '<div class="ttr"><label class="chk"><input type="checkbox" data-e="' + esc(a.email) + '"' + (!opts.emails || opts.emails.indexOf(a.email) >= 0 ? ' checked' : '') + '> ' + esc(a.name) + '</label><div data-lt="' + esc(a.email) + '"></div></div>'; }).join('') + '</div>' +
       (ath.length ? '' : '<p class="muted">Add athletes in the Team tab first.</p>') +
@@ -1060,6 +1066,7 @@ function timeTrial(opts) {
     $$('#ev button', el).forEach(function (b) { if (b.dataset.v === ev) b.classList.add('on'); b.onclick = function () { $$('#ev button', el).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); ev = b.dataset.v; showLt(); }; });
     showLt();
     $('#x', el).onclick = function (e) { e.preventDefault(); close(); };
+    $$('#per button', el).forEach(function (b) { b.onclick = function () { $$('#per button', el).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); setPer(Number(b.dataset.n)); }; });
     var rs = $('#resume', el); if (rs) rs.onclick = function () { heat(); };
     var tc = $('#ttclr', el); if (tc) tc.onclick = function (e) { e.preventDefault(); TT = null; try { localStorage.removeItem('f2ct-tt'); } catch (er) {} toast('Cleared.'); setup(); };
     $('#all', el).onclick = function () { $$('[data-e]', el).forEach(function (c) { c.checked = true; }); };
@@ -1074,29 +1081,29 @@ function timeTrial(opts) {
   function nextThree() {   // rested athletes first, in running order; resting ones only if nobody else is left
     var q = TT.queue.map(function (e, i) { return { e: e, i: i, n: ttNeeds(e, TT.ev) }; });
     q.sort(function (a, b) { return (a.n > 0) - (b.n > 0) || a.i - b.i; });
-    return q.slice(0, 3).map(function (x) { return x.e; });
+    return q.slice(0, per()).map(function (x) { return x.e; });
   }
   function heat() {
-    clearInterval(tick); go = 0; marks = [null, null, null];
-    var nx = nextThree(); lanes = [nx[0] || null, nx[1] || null, nx[2] || null];
+    clearInterval(tick); go = 0; marks = blank();
+    var nx = nextThree(); lanes = idx().map(function (i) { return nx[i] || null; });
     if (!TT.queue.length) return finished();
     function laneSel(i) {
       var opts = '<option value="">Empty</option>' + TT.queue.map(function (e) { return '<option value="' + esc(e) + '"' + (lanes[i] === e ? ' selected' : '') + '>' + esc(person(e).name) + (TT.reruns[e] ? ' (rerun)' : '') + '</option>'; }).join('');
       return '<div class="card" style="display:flex;align-items:center;gap:10px;padding:8px 10px"><b style="width:56px">Lane ' + (i + 1) + '</b><select data-l="' + i + '" style="flex:1">' + opts + '</select><span class="small" data-rest="' + i + '"></span></div>' + (lanes[i] ? '<div style="margin:-2px 0 10px">' + trialStatHtml(lanes[i], TT.ev) + '</div>' : '');
     }
     el.innerHTML = '<div class="top"><a href="#" id="bkl">‹ Runners</a><b style="color:var(--text)">' + esc(TT.ev) + ' · HEAT ' + (TT.done.length + 1) + '</b><span>' + TT.queue.length + ' to go</span></div>' +
-      '<div class="small muted" style="margin:6px 0">Lane 1 is the inside lane.</div>' + [0, 1, 2].map(laneSel).join('') +
+      '<div style="display:flex;align-items:center;justify-content:space-between;margin:8px 0"><span class="small muted">Lane 1 is the inside lane.</span><span style="display:flex;align-items:center;gap:8px"><span class="small muted">Per heat</span><button class="btn alt sm" id="pm" style="width:40px">−</button><b style="font-size:18px;min-width:16px;text-align:center">' + per() + '</b><button class="btn alt sm" id="pp" style="width:40px">+</button></span></div>' + idx().map(laneSel).join('') +
       '<div class="card small" id="tip" style="margin-top:4px"></div>' +
       '<button class="btn wide" id="go" style="min-height:110px;font-size:34px;font-weight:900;margin-top:6px">GO</button>' +
       '<div class="row2" style="margin-top:10px"><button class="btn alt sm" id="sw">Switch event</button><button class="btn alt sm" id="end">End trials</button></div>';
     function refreshRest() {
       var waits = [];
-      [0, 1, 2].forEach(function (i) {
+      idx().forEach(function (i) {
         var e = lanes[i], sp = $('[data-rest="' + i + '"]', el); if (!sp) return;
         var n = e ? ttNeeds(e, TT.ev) : 0; if (n) waits.push(n);
         sp.innerHTML = !e ? '' : n ? '<span style="color:var(--yellow)">rest ' + mmss(n) + '</span>' : '<span style="color:var(--green)">ready</span>';
       });
-      var later = TT.queue.slice(3).filter(function (e) { return ttNeeds(e, TT.ev) > 0; });
+      var later = TT.queue.slice(per()).filter(function (e) { return ttNeeds(e, TT.ev) > 0; });
       $('#tip', el).innerHTML = waits.length ? '⏳ Hold this heat <b>' + mmss(Math.max.apply(null, waits)) + '</b> so everyone in it is rested. Or swap in someone who is ready.' :
         '✅ Everyone in this heat is rested. Line them up and go.' + (later.length ? ' <span class="muted">' + later.length + ' later in line still resting.</span>' : '');
     }
@@ -1105,6 +1112,8 @@ function timeTrial(opts) {
     camOn().catch(function () {});   // ask for the camera now so Go starts recording instantly
     $('#go', el).onclick = function () { if (!lanes.some(Boolean)) return toast('Put someone in a lane.'); run(); };
     $('#sw', el).onclick = function () { clearInterval(tick); setup(); };
+    $('#pm', el).onclick = function () { setPer(per() - 1); heat(); };
+    $('#pp', el).onclick = function () { setPer(per() + 1); heat(); };
     $('#bkl', el).onclick = function (e) { e.preventDefault(); clearInterval(tick); setup(); };
     $('#end', el).onclick = function () { clearInterval(tick); finished(); };
   }
@@ -1220,7 +1229,7 @@ function timeTrial(opts) {
       (url ? '<video src="' + url + '" controls playsinline style="width:100%;border-radius:12px;margin:8px 0;background:#000"></video>' : '<div class="card small">No video for this heat. You can type times in Progress.</div>') +
       finishHtml() +
       '<div class="small muted" style="margin:4px 0 8px">Did anyone ease up before the cone? Tap them. They rerun once at the end of the line after resting.</div>' +
-      [0, 1, 2].map(function (i) { return lanes[i] ? '<div class="card" style="display:flex;align-items:center;gap:10px;padding:8px 10px"><div style="flex:1"><b>' + esc(person(lanes[i]).name) + '</b> <span class="muted small">Lane ' + (i + 1) + '</span></div><button class="btn alt sm" data-pu="' + i + '">Pulled up</button></div>' : ''; }).join('') +
+      idx().map(function (i) { return lanes[i] ? '<div class="card" style="display:flex;align-items:center;gap:10px;padding:8px 10px"><div style="flex:1"><b>' + esc(person(lanes[i]).name) + '</b> <span class="muted small">Lane ' + (i + 1) + '</span></div><button class="btn alt sm" data-pu="' + i + '">Pulled up</button></div>' : ''; }).join('') +
       '<button class="btn wide" id="ok" style="margin-top:6px">Save heat and set up the next one</button>' +
       (url ? '<a class="btn alt wide" style="margin-top:8px" download="' + esc(localDay() + ' ' + TT.ev + ' heat ' + (TT.done.length + 1)) + (/mp4/.test(mime) ? '.mp4' : '.webm') + '" href="' + url + '">Also save video to this phone</a>' : '');
     bindFinish();
