@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.9.1';
+var BUILD='1.9.2';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -532,7 +532,7 @@ function openWorkout(id, email) {
   w.items.forEach(function (it, i) {
     var r = rs[i] || {}, vals = String(r.values || '').split(',');
     h += '<div class="card" data-item="' + i + '"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(it.name) + '</b><span class="muted small">' + esc(it.reps + (it.reps > 1 ? ' reps' : ' rep')) + '</span></div>' +
-      (it.target || it.rest ? '<div class="muted small">' + (it.target ? 'Target ' + esc(it.target) : '') + (it.target && it.rest ? ' · ' : '') + (it.rest ? 'Rest ' + esc(it.rest) : '') + '</div>' : '') +
+      (it.target || it.rest ? '<div class="muted small">' + (itemPct(it) ? itemPct(it) + '% effort · ' : '') + (tgtText(it) ? 'Target ' + esc(tgtText(it)) : '') + (tgtText(it) && it.rest ? ' · ' : '') + (it.rest ? 'Rest ' + esc(it.rest) : '') + '</div>' : '') +
       '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input ' + (canLog ? '' : 'disabled ') + 'placeholder="#' + (k + 1) + '" value="' + esc(pad2(vals[k])) + '" data-k="' + k + '" inputmode="decimal">'; }).join('') + '</div>' +
       '<label class="chk"><input type="checkbox" ' + (canLog ? '' : 'disabled ') + (r.done ? 'checked' : '') + ' data-done> Done</label>' +
       '<input ' + (canLog ? '' : 'disabled ') + 'placeholder="Note (how it felt, anything off)" value="' + esc(r.note || '') + '" data-note></div>';
@@ -771,13 +771,13 @@ function dayMode(ws, withWarmup, resume) {
     var sec = restSecs(it.rest);
     el.innerHTML = head(w.title) +
       '<div class="nm" style="font-size:22px;margin:4px 0 2px">' + esc(shortName(it.name)) + '</div>' +
-      '<div style="font-weight:800;color:var(--blue2)">' + it.reps + (isBand(it) ? (it.reps > 1 ? ' sets' : ' set') : (it.reps > 1 ? ' reps' : ' rep')) + (it.rest ? ' <span class="muted" style="font-weight:400">· rest ' + esc(it.rest) + '</span>' : '') + '</div>' +
-      (it.target ? '<div class="muted small" style="margin-top:2px">' + esc(it.target) + '</div>' : '') +
+      '<div style="font-weight:800;color:var(--blue2)">' + it.reps + (isBand(it) ? (it.reps > 1 ? ' sets' : ' set') : (it.reps > 1 ? ' reps' : ' rep')) + (itemPct(it) ? ' <span style="color:var(--yellow)">· ' + itemPct(it) + '% effort</span>' : '') + (it.rest ? ' <span class="muted" style="font-weight:400">· rest ' + esc(it.rest) + '</span>' : '') + '</div>' +
+      (tgtText(it) ? '<div class="muted small" style="margin-top:2px">' + esc(tgtText(it)) + '</div>' : '') +
       '<button class="btn alt sm" id="rst" style="margin:8px 0">Start rest ' + clock(sec * 1000) + '</button>' +
       (isBand(it) ? '' : heatBar(it.name)) + allDoneBtn() +
       chosen(w).map(function (a) {
         var vals = String((rs[a.email] || {}).values || '').split(',');
-        return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start">' + nameBlock(a) + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') + (drillEvent(it) ? '<div style="margin:8px 0;display:flex;justify-content:flex-end">' + trialStatHtml(a.email, drillEvent(it)) + '</div>' : '') +
+        return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start">' + nameBlock(a) + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') + (drillEvent(it) ? '<div style="margin:8px 0;display:flex;justify-content:flex-end">' + trialStatHtml(a.email, drillEvent(it)) + '</div>' : '') + (!drillEvent(it) && itemPct(it) && itemDist(it) ? '<div style="margin:8px 0;display:flex;justify-content:flex-end">' + pctHtml(a.email, it) + '</div>' : '') +
           '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, q) { return '<input placeholder="' + (isBand(it) ? 'Set ' + (q + 1) : '#' + (q + 1)) + '" value="' + esc(isBand(it) ? (vals[q] || '') : pad2(vals[q])) + '" data-k="' + q + '" inputmode="' + (isBand(it) ? 'numeric' : 'decimal') + '">'; }).join('') + '</div>' + doneHtml((rs[a.email] || {}).done) + '</div>';
       }).join('') + nav(nextLabel()) +
       '<div style="text-align:center;margin-top:10px"><a href="#" id="who2" class="small">Change who\'s in this part</a></div>';
@@ -961,12 +961,12 @@ function itemSheet(w, i, showAll) {
   var here = {}; D.attendance.forEach(function (a) { if (a.date === w.date && a.present) here[a.athlete] = 1; });
   var anyHere = Object.keys(here).length > 0, list = anyHere && !showAll ? inGroup.filter(function (a) { return here[a.email]; }) : inGroup;
   var rs = {}; resultsForItem(w.id, i).forEach(function (r) { rs[r.athlete] = r; });
-  var h = '<div class="muted small">' + (it.target ? 'Target ' + esc(it.target) : '') + (it.rest ? (it.target ? ' · ' : '') + 'Rest ' + esc(it.rest) : '') + '</div>' +
+  var h = '<div class="muted small">' + (itemPct(it) ? '<b style="color:var(--yellow)">' + itemPct(it) + '% effort</b> · ' : '') + (tgtText(it) ? 'Target ' + esc(tgtText(it)) : '') + (it.rest ? (tgtText(it) ? ' · ' : '') + 'Rest ' + esc(it.rest) : '') + '</div>' +
     '<div class="muted small" style="margin:4px 0 8px">' + (anyHere ? (showAll ? 'Everyone in the group' : list.length + ' here today') + ' · <a href="#" id="tg">' + (showAll ? 'Only who\'s here' : 'Show everyone') + '</a>' : 'Attendance isn\'t taken yet, so everyone is listed.') + '</div>' +
     (isBand(it) ? '' : heatBar(it.name)) + allDoneBtn() +
     list.map(function (a) {
       var vals = String((rs[a.email] || {}).values || '').split(',');
-      return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;align-items:flex-start;gap:8px">' + nameBlock(a, true) + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') + (drillEvent(it) ? '<div style="margin:8px 0;display:flex;justify-content:flex-end">' + trialStatHtml(a.email, drillEvent(it)) + '</div>' : '') +
+      return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;align-items:flex-start;gap:8px">' + nameBlock(a, true) + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') + (drillEvent(it) ? '<div style="margin:8px 0;display:flex;justify-content:flex-end">' + trialStatHtml(a.email, drillEvent(it)) + '</div>' : '') + (!drillEvent(it) && itemPct(it) && itemDist(it) ? '<div style="margin:8px 0;display:flex;justify-content:flex-end">' + pctHtml(a.email, it) + '</div>' : '') +
         '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input placeholder="' + (isBand(it) ? 'Set ' + (k + 1) : '#' + (k + 1)) + '" value="' + esc(isBand(it) ? (vals[k] || '') : pad2(vals[k])) + '" data-k="' + k + '" inputmode="' + (isBand(it) ? 'numeric' : 'decimal') + '">'; }).join('') + '</div>' + doneHtml((rs[a.email] || {}).done) + '</div>';
     }).join('') + (list.length ? '<p class="muted small">Type each rep\'s time (like 7.8). It saves as you go.</p>' : '<div class="card muted">Nobody to show.</div>');
   openSheet(it.name, h, function (bd) {
@@ -996,7 +996,7 @@ function workoutEditor(w) {
   var items = (w.items && w.items.length) ? w.items : [{ name: '', reps: 1, target: '', rest: '' }];
   function itemRow(it, i) {
     return '<div class="card" data-row="' + i + '" style="padding:10px"><input placeholder="What (example: 200m, block starts, tempo 300)" data-f="name" value="' + esc(it.name) + '">' +
-      '<div class="row2" style="margin-top:8px"><input type="number" min="1" max="20" placeholder="Reps" data-f="reps" value="' + esc(it.reps || 1) + '"><input placeholder="Target (28s)" data-f="target" value="' + esc(it.target || '') + '"><input placeholder="Rest (3 min)" data-f="rest" value="' + esc(it.rest || '') + '"></div>' +
+      '<div class="row2" style="margin-top:8px"><input type="number" min="1" max="20" placeholder="Reps" data-f="reps" value="' + esc(it.reps || 1) + '"><input type="number" min="50" max="100" placeholder="% effort" data-f="pct" value="' + esc(itemPct(it) || '') + '"><input placeholder="Target (28s)" data-f="target" value="' + esc(tgtText(it)) + '"><input placeholder="Rest (3 min)" data-f="rest" value="' + esc(it.rest || '') + '"></div>' +
       '<div style="text-align:right;margin-top:6px"><button class="btn alt sm" data-rm="' + i + '">Remove</button></div></div>';
   }
   var h = '<div class="row2"><div><label>Date</label><input type="date" id="wd" value="' + esc(w.date || localDay()) + '"></div><div><label>Group</label><select id="wg">' +
@@ -1014,7 +1014,7 @@ function workoutEditor(w) {
     $('#add', bd).onclick = function () { var l = read(); l.push({ name: '', reps: 1 }); redraw(l); };
     $('#sv', bd).onclick = function () {
       var b = this; b.disabled = true;
-      var rec = { id: w.id || '', date: $('#wd', bd).value, group: $('#wg', bd).value, title: $('#wt', bd).value.trim() || 'Workout', items: read(), notes: $('#wn', bd).value };
+      var rec = { id: w.id || '', date: $('#wd', bd).value, group: $('#wg', bd).value, title: $('#wt', bd).value.trim() || 'Workout', items: read().map(function (o) { var p = Number(o.pct); delete o.pct; var t = tgtText(o); o.target = p > 0 ? p + '% effort' + (t ? ' · ' + t : '') : t; return o; }), notes: $('#wn', bd).value };
       authed('saveWorkout', rec).then(function () { closeSheet(); toast('Workout posted.'); TAB = 'workouts'; refresh(); }).catch(function (e) { fail(e); b.disabled = false; });
     };
   });
@@ -1571,6 +1571,23 @@ function trialStatHtml(email, ev) {
   var same = t.best === t.last;
   return '<div class="ts"><div><span class="k">Last</span><span class="v">' + esc(t.last.mark) + '</span><span class="d">' + esc(mdShort(t.last.date)) + '</span></div>' +
     '<div class="bt"><span class="k">Best</span><span class="v">' + esc(t.best.mark) + '</span>' + (same ? '' : '<span class="d">' + esc(mdShort(t.best.date)) + '</span>') + '</div></div>';
+}
+/* Effort targets: a % on a run sets each athlete's own goal time from their latest time trial at that distance
+   (not an old PR entered by hand). 85% effort on a 25.60 trial = 25.60 / 0.85 = 30.12. */
+function itemPct(it) { var p = Number(it && it.pct); if (p > 0) return p; var m = /(\d{2,3})\s*%/.exec((it && it.name || '') + ' ' + (it && it.target || '')); return m ? Number(m[1]) : 0; }
+function tgtText(it) { return String(it && it.target || '').replace(/^\s*\d{2,3}\s*%\s*(effort)?\s*(·\s*)?/i, '').trim(); }
+function itemDist(it) { var m = /(\d{2,4})\s*m\b/i.exec(it && it.name || ''); return m ? m[1] + 'm' : ''; }
+function latestTrial(email, ev) {
+  ev = String(ev).toLowerCase();
+  var l = trialList(email).filter(function (t) { return t.ev.toLowerCase() === ev && !/^1900/.test(t.date) && !/All-time PR/.test(t.meet || '') && tsecs(t.mark) != null; });
+  return l[0] || null;
+}
+function pctHtml(email, it) {
+  var p = itemPct(it), ev = itemDist(it); if (!p || !ev) return '';
+  var b = latestTrial(email, ev);
+  if (!b) return '<div class="ts0">' + p + '% · no ' + esc(ev.replace(/m$/, ' m')) + ' trial yet</div>';
+  var goal = tsecs(b.mark) / (p / 100);
+  return '<div class="ts"><div class="bt"><span class="k">' + p + '% goal</span><span class="v">' + fmtT(Math.round(goal * 100) / 100) + '</span></div><div><span class="k">Trial</span><span class="v" style="font-size:13px">' + esc(b.mark) + '</span><span class="d">' + esc(mdShort(b.date)) + '</span></div></div>';
 }
 function drillEvent(it) { var m = /(\d{2,4})\s*m\b[^(]*trial/i.exec(it && it.name || ''); return m ? m[1] + 'm' : ''; }
 function tsecs(m) { var x = String(m).trim().match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/); return x ? Number(x[1] || 0) * 60 + Number(x[2]) : null; }
