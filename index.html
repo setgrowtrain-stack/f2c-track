@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.8.7';
+var BUILD='1.8.8';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -351,8 +351,8 @@ function rToday() {
     var attToday = D.attendance.filter(function (a) { return a.date === t && a.present; }).length;
     h += '<div class="pilist">' +
       '<div class="pirow" id="attBtn"><span class="ic">✅</span><div class="tx"><div class="t">Take attendance</div><div class="s">' + (attToday ? attToday + ' of ' + ath.length + ' here today' : 'Not taken yet today') + '</div></div><span class="chev">›</span></div>' +
-      '<div class="pirow" id="rdyList"><span class="ic">🩺</span><div class="tx"><div class="t">Daily check</div><div class="s">' + checked + ' of ' + ath.length + ' checked in' + (pains.length ? ' · ' + pains.length + ' pain flag' + (pains.length > 1 ? 's' : '') : '') + '</div></div>' + (pains.length ? '<span class="dot r"></span>' : '') + '<span class="chev">›</span></div>' +
       '<div class="pirow" id="painBtn"><span class="ic">🩹</span><div class="tx"><div class="t">Pain, injury or note</div><div class="s">' + (function () { var n = athletes().filter(function (a) { return recentFlags(a.email).length; }).length; return n ? n + ' athlete' + (n > 1 ? 's' : '') + ' flagged in the last 2 weeks' : 'Log it for any athlete'; })() + '</div></div><span class="chev">›</span></div>' +
+      '<div class="pirow" id="rdyList"><span class="ic">🩺</span><div class="tx"><div class="t">Daily check</div><div class="s">' + checked + ' of ' + ath.length + ' checked in' + (pains.length ? ' · ' + pains.length + ' pain flag' + (pains.length > 1 ? 's' : '') : '') + '</div></div>' + (pains.length ? '<span class="dot r"></span>' : '') + '<span class="chev">›</span></div>' +
       '<div class="pirow" id="ttBtn"><span class="ic">⏱</span><div class="tx"><div class="t">Time trials</div><div class="s">Everyone\'s last and best times, then lanes, Go and video</div></div><span class="chev">›</span></div>' +
       '<div class="pirow" id="newUpd"><span class="ic">📣</span><div class="tx"><div class="t">Post an update</div><div class="s">Athletes and parents see it in the app</div></div><span class="chev">›</span></div>' +
       '<div class="pirow" id="shareApp"><span class="ic">📲</span><div class="tx"><div class="t">Share the app</div><div class="s">QR code for new athletes and parents to scan</div></div><span class="chev">›</span></div>' + '</div>';
