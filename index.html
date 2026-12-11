@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.7.4';
+var BUILD='1.7.5';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -353,6 +353,7 @@ function rToday() {
       '<div class="pirow" id="attBtn"><span class="ic">✅</span><div class="tx"><div class="t">Take attendance</div><div class="s">' + (attToday ? attToday + ' of ' + ath.length + ' here today' : 'Not taken yet today') + '</div></div><span class="chev">›</span></div>' +
       '<div class="pirow" id="rdyList"><span class="ic">🩺</span><div class="tx"><div class="t">Daily check</div><div class="s">' + checked + ' of ' + ath.length + ' checked in' + (pains.length ? ' · ' + pains.length + ' pain flag' + (pains.length > 1 ? 's' : '') : '') + '</div></div>' + (pains.length ? '<span class="dot r"></span>' : '') + '<span class="chev">›</span></div>' +
       '<div class="pirow" id="painBtn"><span class="ic">🩹</span><div class="tx"><div class="t">Pain, injury or note</div><div class="s">' + (function () { var n = athletes().filter(function (a) { return recentFlags(a.email).length; }).length; return n ? n + ' athlete' + (n > 1 ? 's' : '') + ' flagged in the last 2 weeks' : 'Log it for any athlete'; })() + '</div></div><span class="chev">›</span></div>' +
+      '<div class="pirow" id="ttBtn"><span class="ic">⏱</span><div class="tx"><div class="t">Time trials</div><div class="s">Everyone\'s last and best times, then lanes, Go and video</div></div><span class="chev">›</span></div>' +
       '<div class="pirow" id="newUpd"><span class="ic">📣</span><div class="tx"><div class="t">Post an update</div><div class="s">Athletes and parents see it in the app</div></div><span class="chev">›</span></div>' +
       '<div class="pirow" id="shareApp"><span class="ic">📲</span><div class="tx"><div class="t">Share the app</div><div class="s">QR code for new athletes and parents to scan</div></div><span class="chev">›</span></div>' + '</div>';
     var tw = D.workouts.filter(function (w) { return w.date === t; });
@@ -371,7 +372,7 @@ function rToday() {
   bindLi($('#main'));
   var gw = $('#goW'); if (gw) gw.onclick = function () { TAB = 'workouts'; render(); scrollTo(0, 0); };
   $$('[data-ov]').forEach(function (r) { r.onclick = function () { workoutMode(workoutById(r.dataset.ov)); }; });
-  var tb = $('#ttBtn'); if (tb) tb.onclick = timeTrial;
+  var tb = $('#ttBtn'); if (tb) tb.onclick = function () { timeTrial(); };
   var nw = $('#newW'); if (nw) nw.onclick = function (e) { e.preventDefault(); workoutEditor({ date: localDay() }); };
 }
 function bindCommon() {
@@ -1045,7 +1046,7 @@ function timeTrial(opts) {
     var ath = athletes(), evs = ['100m', '200m', '400m', '60m'];
     if (opts.ev && evs.indexOf(opts.ev) < 0) evs.push(opts.ev);
     if (opts.emails) ath = opts.emails.map(person).filter(Boolean).concat(ath.filter(function (a) { return opts.emails.indexOf(a.email) < 0; }));
-    el.innerHTML = '<div class="top"><b style="color:var(--text)">FILM A HEAT</b><a href="#" id="x">Close</a></div>' +
+    el.innerHTML = '<div class="top"><b style="color:var(--text)">' + (opts.emails ? 'FILM A HEAT' : 'TIME TRIALS') + '</b><a href="#" id="x">Close</a></div>' +
       '<label>Event</label><div class="seg" id="ev">' + evs.map(function (e) { return '<button data-v="' + e + '">' + e + '</button>'; }).join('') + '</div>' +
       '<label>Who is running? (in running order)</label><div class="row2" style="margin-bottom:6px"><button class="btn alt sm" id="all">Everyone</button><button class="btn alt sm" id="none">Clear</button></div>' +
       '<div id="who">' + ath.map(function (a) { return '<label class="chk" style="margin:4px 0"><input type="checkbox" data-e="' + esc(a.email) + '"' + (!opts.emails || opts.emails.indexOf(a.email) >= 0 ? ' checked' : '') + '> ' + esc(a.name) + ' <span data-lt="' + esc(a.email) + '" style="margin-left:auto"></span></label>'; }).join('') + '</div>' +
