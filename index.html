@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='1.9.7';
+var BUILD='1.9.8';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -776,7 +776,7 @@ function dayMode(ws, withWarmup, resume) {
       '<div style="font-weight:800;color:var(--blue2)">' + it.reps + (isBand(it) ? (it.reps > 1 ? ' sets' : ' set') : (it.reps > 1 ? ' reps' : ' rep')) + (itemPct(it) ? ' <span style="color:var(--yellow)">· ' + itemPct(it) + '% effort</span>' : '') + (it.rest ? ' <span class="muted" style="font-weight:400">· rest ' + esc(it.rest) + '</span>' : '') + '</div>' +
       (tgtText(it) ? '<div class="muted small" style="margin-top:2px">' + esc(tgtText(it)) + '</div>' : '') +
       '<button class="btn alt sm" id="rst" style="margin:8px 0">Start rest ' + clock(sec * 1000) + '</button>' +
-      (isBand(it) ? '' : heatBar(it.name)) + allDoneBtn() +
+      (isBand(it) ? '' : heatBar(it.name, drillEvent(it) ? '' : w.id + '|' + i)) + allDoneBtn() +
       chosen(w).map(function (a) {
         var vals = String((rs[a.email] || {}).values || '').split(',');
         return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;gap:8px;align-items:flex-start">' + nameBlock(a) + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') + (drillEvent(it) ? '<div style="margin:8px 0;display:flex;justify-content:flex-end">' + trialStatHtml(a.email, drillEvent(it)) + '</div>' : '') + (!drillEvent(it) && itemPct(it) && itemDist(it) ? '<div style="margin:8px 0;display:flex;justify-content:flex-end">' + pctHtml(a.email, it) + '</div>' : '') +
@@ -858,7 +858,7 @@ function bindSw(card) {
    Each group gets its own Stop all; any runner can still be stopped alone. */
 var HEATS = [], HEATN = 0;
 function filmEvent(name) { var m = /(\d{2,4})\s*m\b/i.exec(name || ''); return m ? m[1] + 'm' : ''; }
-function heatBar(name) { return '<div class="card" style="padding:8px 10px;margin:0 0 6px;position:sticky;top:0;z-index:2;background:var(--card2)">' + (name ? '<div style="font-weight:800;color:var(--blue);margin-bottom:4px">Timing: ' + esc(shortName(name)) + '</div>' : '') + '<div class="muted small" style="margin-bottom:6px">Check Heat on runners, then Start. Stop each, or Stop all.</div><div style="display:flex;gap:6px"><button class="btn" id="heat" style="flex:1" disabled>Start</button><button class="btn alt" data-film="' + esc(filmEvent(name)) + '" style="flex:0 0 auto">🎥 Film a heat</button></div><div id="heats"></div></div>'; }
+function heatBar(name, wk) { return '<div class="card" style="padding:8px 10px;margin:0 0 6px;position:sticky;top:0;z-index:2;background:var(--card2)">' + (name ? '<div style="font-weight:800;color:var(--blue);margin-bottom:4px">Timing: ' + esc(shortName(name)) + '</div>' : '') + '<div class="muted small" style="margin-bottom:6px">Check Heat on runners, then Start. Stop each, or Stop all.</div><div style="display:flex;gap:6px"><button class="btn" id="heat" style="flex:1" disabled>Start</button><button class="btn alt" data-film="' + esc(filmEvent(name)) + '"' + (wk ? ' data-wk="' + esc(wk) + '"' : '') + ' style="flex:0 0 auto">🎥 ' + (wk ? 'Camera heats' : 'Film a heat') + '</button></div><div id="heats"></div></div>'; }
 function bindHeat(root) {
   var hb = $('#heat', root), box = $('#heats', root); if (!hb) return;
   var cards = $$('[data-a]', root).filter(function (c) { return c._swStart; }), byEm = {};
@@ -882,6 +882,7 @@ function bindHeat(root) {
   cards.forEach(function (c) { c._heatUi = ui; var h = $('[data-heat]', c); if (h) h.onchange = ui; });
   var fb = $('[data-film]', root); if (fb) fb.onclick = function () {
     var ps = picked(), ems = (ps.length ? ps : cards).map(function (c) { return c.dataset.a; });
+    if (fb.dataset.wk) { var q = fb.dataset.wk.split('|'); return timeTrial({ wk: { id: q[0], k: Number(q[1]) }, emails: ems }); }
     timeTrial({ ev: fb.dataset.film || '', emails: ems });
   };
   hb.onclick = function () {
@@ -965,7 +966,7 @@ function itemSheet(w, i, showAll) {
   var rs = {}; resultsForItem(w.id, i).forEach(function (r) { rs[r.athlete] = r; });
   var h = '<div class="muted small">' + (itemPct(it) ? '<b style="color:var(--yellow)">' + itemPct(it) + '% effort</b> · ' : '') + (tgtText(it) ? 'Target ' + esc(tgtText(it)) : '') + (it.rest ? (tgtText(it) ? ' · ' : '') + 'Rest ' + esc(it.rest) : '') + '</div>' +
     '<div class="muted small" style="margin:4px 0 8px">' + (anyHere ? (showAll ? 'Everyone in the group' : list.length + ' here today') + ' · <a href="#" id="tg">' + (showAll ? 'Only who\'s here' : 'Show everyone') + '</a>' : 'Attendance isn\'t taken yet, so everyone is listed.') + '</div>' +
-    (isBand(it) ? '' : heatBar(it.name)) + allDoneBtn() +
+    (isBand(it) ? '' : heatBar(it.name, drillEvent(it) ? '' : w.id + '|' + i)) + allDoneBtn() +
     list.map(function (a) {
       var vals = String((rs[a.email] || {}).values || '').split(',');
       return '<div class="card" style="padding:8px 10px;margin:6px 0" data-a="' + esc(a.email) + '"><div style="display:flex;align-items:flex-start;gap:8px">' + nameBlock(a, true) + (isBand(it) ? bandHtml() : swHtml()) + '</div>' + (isBand(it) ? bandRow(a.email, (rs[a.email] || {}).note) : '') + (drillEvent(it) ? '<div style="margin:8px 0;display:flex;justify-content:flex-end">' + trialStatHtml(a.email, drillEvent(it)) + '</div>' : '') + (!drillEvent(it) && itemPct(it) && itemDist(it) ? '<div style="margin:8px 0;display:flex;justify-content:flex-end">' + pctHtml(a.email, it) + '</div>' : '') +
@@ -1028,13 +1029,15 @@ function workoutEditor(w) {
    Good runs save as hand times. "Pulled up" sends the athlete to the back of the line for one rerun (Deidra's rule).
    Rest coaching: same event again 100 m = 6 min, 200 m = 10 min; switching events = 10 min. */
 var TT = null;
-function ttLoad() { try { TT = JSON.parse(localStorage.getItem('f2ct-tt') || 'null'); } catch (e) { TT = null; } if (TT && TT.day !== localDay()) TT = null; }
-function ttSave() { try { localStorage.setItem('f2ct-tt', JSON.stringify(TT)); } catch (e) {} }
+var TTKEY = 'f2ct-tt', WKREST = null;   // workout heats keep their own list, separate from time trials
+function ttLoad() { try { TT = JSON.parse(localStorage.getItem(TTKEY) || 'null'); } catch (e) { TT = null; } if (TT && TT.day !== localDay()) TT = null; }
+function ttSave() { try { localStorage.setItem(TTKEY, JSON.stringify(TT)); } catch (e) {} }
+function restSecs(t) { t = String(t || ''); var m = /(\d+(?:\.\d+)?)\s*(min|minutes?)\b/i.exec(t); if (m) return Math.round(Number(m[1]) * 60); m = /(\d+)\s*(s|sec|seconds?)\b/i.exec(t); return m ? Number(m[1]) : 180; }
 function ttRest(ev) { return /^(400|800)/.test(ev) ? 3600 : /^200/.test(ev) ? 600 : /^(100|60|55)/.test(ev) ? 360 : 600; }
 function ttNeeds(email, ev) {   // seconds of rest still needed before this athlete can run ev
   var last = (TT.runs || []).filter(function (r) { return r.a === email; }).pop();
   if (!last) return 0;
-  var need = last.ev === ev ? ttRest(ev) : 600;
+  var need = WKREST != null ? WKREST : last.ev === ev ? ttRest(ev) : 600;
   return Math.max(0, Math.round(need - (Date.now() - last.at) / 1000));
 }
 function mmss(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2); }
@@ -1070,7 +1073,12 @@ function lnkClose() { if (LNK.es) LNK.es.close(); LNK.es = null; LNK.role = ''; 
 function lnkSync(n) { n = n || 5; for (var i = 0; i < n; i++) setTimeout(function () { lnkSend({ k: 'ping', id: Math.random().toString(36).slice(2), a: Date.now() }); }, i * 700); }
 function lnkCode(e) { var h = 5381, x = String(e || ''); for (var i = 0; i < x.length; i++) h = ((h * 33) ^ x.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
 function lnkWho(code) { var p = D.people.filter(function (a) { return lnkCode(a.email) === code; })[0]; return p ? p.name : '?'; }
-function lnkState(o) { LNK.state = o; if (LNK.role === 'finish') lnkSend({ k: 'state', id: 's' + Date.now().toString(36) + LNK.me, ev: o.ev, heat: o.heat, armed: !!o.armed, ln: (o.lanes || []).map(function (e) { return e ? lnkCode(e) : ''; }) }); }
+function lnkGoal(code, f) {
+  var p = D.people.filter(function (a) { return lnkCode(a.email) === code; })[0]; if (!p) return '';
+  var it = null; if (f.wk) { var q = f.wk.split('|'), w = workoutById(q[0]); it = w && w.items[Number(q[1])]; }
+  var g = goalFor(p.email, it, f.ev); return g ? '<span style="color:var(--blue2)"><span class="small muted">' + g.label + '</span> <b>' + fmtT(Math.round(g.t * 100) / 100) + '</b></span>' : '<span class="small muted">no time yet</span>';
+}
+function lnkState(o) { LNK.state = o; if (LNK.role === 'finish') lnkSend({ k: 'state', id: 's' + Date.now().toString(36) + LNK.me, ev: o.ev, heat: o.heat, armed: !!o.armed, wk: o.wk || '', rep: o.rep || 0, ln: (o.lanes || []).map(function (e) { return e ? lnkCode(e) : ''; }) }); }
 function lnkListen(k, f) { (LNK.on[k] = LNK.on[k] || []).push(f); }
 function lnkStatus() {
   var alive = Date.now() - LNK.peer < 15000;
@@ -1080,6 +1088,8 @@ function lnkStatus() {
 
 function timeTrial(opts) {
   opts = opts || {};
+  var WK = null;
+  if (opts.wk) { var ww = workoutById(opts.wk.id); if (ww && ww.items[opts.wk.k]) { WK = { w: ww, k: opts.wk.k, it: ww.items[opts.wk.k] }; TTKEY = 'f2ct-wk-' + ww.id + '-' + WK.k; WKREST = restSecs(WK.it.rest); opts.ev = itemDist(WK.it) || filmEvent(WK.it.name) || opts.ev || '100m'; } }
   ttLoad();
   var el = document.createElement('div'); el.className = 'wm'; el.id = 'tt'; el.style.overflow = 'auto'; document.body.appendChild(el);
   var PER = Number(localStorage.getItem('f2ct-per')) || 3;
@@ -1088,17 +1098,19 @@ function timeTrial(opts) {
   function blank() { return idx().map(function () { return null; }); }
   function setPer(n) { PER = Math.max(1, Math.min(9, n)); try { localStorage.setItem('f2ct-per', PER); } catch (e) {} }
   var tick = null, go = 0, lanes = blank(), marks = blank();
-  function close() { clearInterval(tick); camOff(); el.remove(); refresh(); }
+  function close() { clearInterval(tick); camOff(); el.remove(); if (WK) { TTKEY = 'f2ct-tt'; WKREST = null; ttLoad(); } refresh(); }
+  var FILM = opts.emails && !WK;   // one-off filmed heat from a drill
   function setup() {
     var hereM = hereToday(), all = athletes(), ath = hereM && !setup.showAll ? all.filter(function (a) { return hereM[a.email]; }) : all, evs = ['60m', '100m', '200m', '400m', '800m'];
     if (opts.ev && evs.indexOf(opts.ev) < 0) evs.push(opts.ev);
     if (opts.emails) ath = opts.emails.map(person).filter(Boolean).concat(ath.filter(function (a) { return opts.emails.indexOf(a.email) < 0; }));
-    el.innerHTML = '<div class="top"><a href="#" id="x">‹ Back</a><b style="color:var(--text)">' + (opts.emails ? 'FILM A HEAT' : 'TIME TRIALS') + '</b><span style="width:52px"></span></div>' +
+    el.innerHTML = '<div class="top"><a href="#" id="x">‹ Back</a><b style="color:var(--text)">' + (WK ? esc(shortName(WK.it.name)).toUpperCase() : opts.emails ? 'FILM A HEAT' : 'TIME TRIALS') + '</b><span style="width:52px"></span></div>' +
       '<div style="position:sticky;top:-1px;z-index:2;background:var(--bg);padding:2px 0 8px;display:flex;gap:8px">' +
-      (TT && TT.queue && TT.queue.length && !opts.emails ? '<button class="btn" id="resume" style="flex:1">Continue · ' + TT.queue.length + '</button>' : '') +
-      '<button class="btn' + (TT && TT.queue && TT.queue.length && !opts.emails ? ' alt' : '') + '" id="start" style="flex:1">Start heats</button>' +
-      (TT && ((TT.queue && TT.queue.length) || (TT.runs && TT.runs.length)) && !opts.emails ? '<button class="btn alt" id="ttclr" style="flex:0 0 auto;padding:0 14px">Clear</button>' : '') + '</div>' +
-      '<label>Event</label><div class="seg" id="ev">' + evs.map(function (e) { return '<button data-v="' + e + '">' + e + '</button>'; }).join('') + '</div>' +
+      (TT && TT.queue && TT.queue.length && !FILM ? '<button class="btn" id="resume" style="flex:1">Continue · ' + TT.queue.length + '</button>' : '') +
+      '<button class="btn' + (TT && TT.queue && TT.queue.length && !FILM ? ' alt' : '') + '" id="start" style="flex:1">Start heats</button>' +
+      (TT && ((TT.queue && TT.queue.length) || (TT.runs && TT.runs.length)) && !FILM ? '<button class="btn alt" id="ttclr" style="flex:0 0 auto;padding:0 14px">Clear</button>' : '') + '</div>' +
+      (WK ? '<div class="card small" style="margin:6px 0">' + (WK.it.reps > 1 ? '<b>' + WK.it.reps + ' reps</b> · ' : '') + (itemPct(WK.it) ? '<b style="color:var(--yellow)">' + itemPct(WK.it) + '% effort</b> · ' : '') + 'rest ' + esc(WK.it.rest || mmss(WKREST)) + '. Times save to this workout, not to time trials.</div>' : '') +
+      '<label' + (WK ? ' style="display:none"' : '') + '>Event</label><div class="seg" id="ev"' + (WK ? ' style="display:none"' : '') + '>' + evs.map(function (e) { return '<button data-v="' + e + '">' + e + '</button>'; }).join('') + '</div>' +
       '<label>Runners per heat</label><div class="seg" id="per" style="display:grid;grid-template-columns:repeat(9,1fr);gap:5px">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button data-n="' + n + '" style="min-width:0;padding:10px 0"' + (n === per() ? ' class="on"' : '') + '>' + n + '</button>'; }).join('') + '</div>' +
       '<label>Phones</label><div class="seg" id="role"><button data-v="">One phone</button><button data-v="finish">Finish camera</button><button data-v="start">Starter</button></div><div class="small muted" id="roletip" style="margin-top:4px"></div>' +
       '<label>Make heats</label><div class="seg" id="seed"><button data-v="time">Group by time</button><button data-v="list">In list order</button></div>' +
@@ -1110,7 +1122,7 @@ function timeTrial(opts) {
       '' +
       '';
     var ev = opts.ev || (TT && TT.ev) || '100m';
-    function showLt() { $$('[data-lt]', el).forEach(function (sp) { sp.innerHTML = trialStatHtml(sp.dataset.lt, ev); }); }
+    function showLt() { $$('[data-lt]', el).forEach(function (sp) { sp.innerHTML = WK && itemPct(WK.it) ? pctHtml(sp.dataset.lt, WK.it) : trialStatHtml(sp.dataset.lt, ev); }); }
     $$('#ev button', el).forEach(function (b) { if (b.dataset.v === ev) b.classList.add('on'); b.onclick = function () { $$('#ev button', el).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); ev = b.dataset.v; showLt(); }; });
     showLt();
     $('#x', el).onclick = function (e) { e.preventDefault(); close(); };
@@ -1127,7 +1139,7 @@ function timeTrial(opts) {
     $$('#seed button', el).forEach(function (b) { if (b.dataset.v === SEED) b.classList.add('on'); b.onclick = function () { $$('#seed button', el).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); SEED = b.dataset.v; try { localStorage.setItem('f2ct-seed', SEED); } catch (e) {} seedTip(); }; });
     seedTip();
     var rs = $('#resume', el); if (rs) rs.onclick = function () { heat(); };
-    var tc = $('#ttclr', el); if (tc) tc.onclick = function (e) { e.preventDefault(); if (tc.dataset.sure !== '1') { tc.dataset.sure = '1'; tc.textContent = 'Tap to clear'; tc.classList.remove('alt'); return; } TT = null; try { localStorage.removeItem('f2ct-tt'); } catch (er) {} toast('Cleared. Start fresh.'); setup(); };
+    var tc = $('#ttclr', el); if (tc) tc.onclick = function (e) { e.preventDefault(); if (tc.dataset.sure !== '1') { tc.dataset.sure = '1'; tc.textContent = 'Tap to clear'; tc.classList.remove('alt'); return; } TT = null; try { localStorage.removeItem(TTKEY); } catch (er) {} toast('Cleared. Start fresh.'); setup(); };
     var htg = $('#hereTg', el); if (htg) htg.onclick = function (e) { e.preventDefault(); setup.showAll = !setup.showAll; setup(); };
     $('#attTT', el).onclick = function (e) { e.preventDefault(); attendanceSheet(localDay(), function () { setup(); }); };
     $('#all', el).onclick = function () { $$('[data-e]', el).forEach(function (c) { c.checked = true; }); };
@@ -1142,7 +1154,9 @@ function timeTrial(opts) {
         }).map(function (x) { return x.e; });
       }
       var runs = TT ? TT.runs : [];
-      TT = { day: localDay(), ev: ev, queue: q, done: [], reruns: {}, runs: runs || [] }; ttSave(); heat();
+      TT = { day: localDay(), ev: ev, queue: q, done: [], reruns: {}, runs: runs || [] };
+      if (WK) { TT.rep = 1; TT.reps = Math.max(1, Number(WK.it.reps) || 1); TT.order = q.slice(); TT.runs = []; }
+      ttSave(); heat();
     };
   }
   function starter() {
@@ -1158,8 +1172,8 @@ function timeTrial(opts) {
     function fst() {
       var f = LNK.fin, box = $('#fst', el); if (!box) return;
       if (!f) { box.innerHTML = '<b style="color:var(--yellow)">⚠ No heat from the finish camera yet.</b><div class="small muted">Have the finish phone open the heat.</div>'; return; }
-      box.innerHTML = '<div class="small muted">Finish camera is on</div><div style="font-size:26px;font-weight:900">' + esc(f.ev) + ' · HEAT ' + f.heat + '</div>' +
-        ((f.ln || []).some(Boolean) ? '<div style="text-align:left;margin:8px 0">' + f.ln.map(function (c, i) { return c ? '<div style="display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:18px"><b style="width:64px;color:var(--dim)">Lane ' + (i + 1) + '</b><b>' + esc(lnkWho(c)) + '</b></div>' : ''; }).join('') + '</div>' : '') +
+      box.innerHTML = '<div class="small muted">Finish camera is on</div><div style="font-size:26px;font-weight:900">' + esc(f.ev) + (f.rep ? ' · REP ' + f.rep : '') + ' · HEAT ' + f.heat + '</div>' +
+        ((f.ln || []).some(Boolean) ? '<div style="text-align:left;margin:8px 0">' + f.ln.map(function (c, i) { return c ? '<div style="display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:18px"><b style="width:64px;color:var(--dim)">Lane ' + (i + 1) + '</b><b style="flex:1">' + esc(lnkWho(c)) + '</b>' + lnkGoal(c, f) + '</div>' : ''; }).join('') + '</div>' : '') +
         (f.armed ? '<div style="color:var(--green);font-weight:700">Camera on, ready for GO</div>' : '<div style="color:var(--yellow);font-weight:700">⚠ Camera not on yet. Wait for it.</div>');
     }
     lnkSend({ k: 'hi', id: 'h' + Date.now().toString(36) + LNK.me }); fst();
@@ -1182,13 +1196,14 @@ function timeTrial(opts) {
   }
   function heat() {
     clearInterval(tick); go = 0; marks = blank();
+    if (WK && !TT.queue.length && TT.rep < TT.reps) { TT.rep++; TT.queue = TT.order.slice(); TT.done = []; ttSave(); }
     var nx = nextThree(); lanes = idx().map(function (i) { return nx[i] || null; });
     if (!TT.queue.length) return finished();
     function laneSel(i) {
       var opts = '<option value="">Empty</option>' + TT.queue.map(function (e) { return '<option value="' + esc(e) + '"' + (lanes[i] === e ? ' selected' : '') + '>' + esc(person(e).name) + (TT.reruns[e] ? ' (rerun)' : '') + '</option>'; }).join('');
-      return '<div class="card" style="display:flex;align-items:center;gap:10px;padding:8px 10px"><b style="width:56px">Lane ' + (i + 1) + '</b><select data-l="' + i + '" style="flex:1">' + opts + '</select><span class="small" data-rest="' + i + '"></span></div>' + (lanes[i] ? '<div style="margin:-2px 0 10px;display:flex;justify-content:flex-end">' + trialStatHtml(lanes[i], TT.ev) + '</div>' : '');
+      return '<div class="card" style="display:flex;align-items:center;gap:10px;padding:8px 10px"><b style="width:56px">Lane ' + (i + 1) + '</b><select data-l="' + i + '" style="flex:1">' + opts + '</select><span class="small" data-rest="' + i + '"></span></div>' + (lanes[i] ? '<div style="margin:-2px 0 10px;display:flex;justify-content:flex-end">' + (WK && itemPct(WK.it) ? pctHtml(lanes[i], WK.it) : trialStatHtml(lanes[i], TT.ev)) + '</div>' : '');
     }
-    el.innerHTML = '<div class="top"><a href="#" id="bkl">‹ Runners</a><b style="color:var(--text)">' + esc(TT.ev) + ' · HEAT ' + (TT.done.length + 1) + '</b><span>' + TT.queue.length + ' to go</span></div>' +
+    el.innerHTML = '<div class="top"><a href="#" id="bkl">‹ Runners</a><b style="color:var(--text)">' + esc(TT.ev) + (WK && TT.reps > 1 ? ' · REP ' + TT.rep + '/' + TT.reps : '') + ' · HEAT ' + (TT.done.length + 1) + '</b><span>' + TT.queue.length + ' to go</span></div>' +
       '<div style="display:flex;align-items:center;justify-content:space-between;margin:8px 0"><span class="small muted">Lane 1 is the inside lane.</span><span style="display:flex;align-items:center;gap:8px"><span class="small muted">Per heat</span><button class="btn alt sm" id="pm" style="width:40px">−</button><b style="font-size:18px;min-width:16px;text-align:center">' + per() + '</b><button class="btn alt sm" id="pp" style="width:40px">+</button></span></div>' + idx().map(laneSel).join('') +
       '<div class="card small" id="tip" style="margin-top:4px"></div>' +
       (LNK.role === 'finish' ? '<div class="card small" id="lst" style="margin-top:4px">' + lnkStatus() + '</div>' : '') +
@@ -1205,7 +1220,7 @@ function timeTrial(opts) {
       $('#tip', el).innerHTML = waits.length ? '⏳ Hold this heat <b>' + mmss(Math.max.apply(null, waits)) + '</b> so everyone in it is rested. Or swap in someone who is ready.' :
         '✅ Everyone in this heat is rested. Line them up and go.' + (later.length ? ' <span class="muted">' + later.length + ' later in line still resting.</span>' : '');
     }
-    $$('[data-l]', el).forEach(function (s) { s.onchange = function () { lanes[Number(s.dataset.l)] = s.value || null; refreshRest(); if (LNK.role === 'finish') lnkState({ ev: TT.ev, heat: TT.done.length + 1, armed: false, lanes: lanes.slice() }); }; });
+    $$('[data-l]', el).forEach(function (s) { s.onchange = function () { lanes[Number(s.dataset.l)] = s.value || null; refreshRest(); if (LNK.role === 'finish') lnkState({ ev: TT.ev, heat: TT.done.length + 1, armed: false, lanes: lanes.slice(), wk: WK ? WK.w.id + '|' + WK.k : '', rep: WK ? TT.rep : 0 }); }; });
     refreshRest(); tick = setInterval(refreshRest, 1000);
     camOn().catch(function () {});   // ask for the camera now so Go starts recording instantly
     $('#go', el).onclick = function () { if (!lanes.some(Boolean)) return toast('Put someone in a lane.'); run(); };
@@ -1213,7 +1228,7 @@ function timeTrial(opts) {
     $('#pm', el).onclick = function () { setPer(per() - 1); heat(); };
     $('#pp', el).onclick = function () { setPer(per() + 1); heat(); };
     $('#bkl', el).onclick = function (e) { e.preventDefault(); clearInterval(tick); setup(); };
-    if (LNK.role === 'finish') lnkState({ ev: TT.ev, heat: TT.done.length + 1, armed: false, lanes: lanes.slice() });
+    if (LNK.role === 'finish') lnkState({ ev: TT.ev, heat: TT.done.length + 1, armed: false, lanes: lanes.slice(), wk: WK ? WK.w.id + '|' + WK.k : '', rep: WK ? TT.rep : 0 });
     if (LNK.role === 'finish') { if (LNK.off == null || Date.now() - LNK.last > 120000) lnkSync(); var lt = setInterval(function () { var x = $('#lst', el); if (!x) return clearInterval(lt); x.innerHTML = lnkStatus(); }, 1000); }
     $('#end', el).onclick = function () { clearInterval(tick); finished(); };
   }
@@ -1241,7 +1256,7 @@ function timeTrial(opts) {
     go = linked ? 0 : performance.now();
     if (linked) {
       LNK.on.go = []; LNK.on.recall = [];
-      lnkState({ ev: TT.ev, heat: TT.done.length + 1, armed: true, lanes: lanes.slice() });
+      lnkState({ ev: TT.ev, heat: TT.done.length + 1, armed: true, lanes: lanes.slice(), wk: WK ? WK.w.id + '|' + WK.k : '', rep: WK ? TT.rep : 0 });
       lnkListen('go', function (m) {
         if (go) return;
         var off = (m.ev && m.ev !== TT.ev) || (m.heat && m.heat !== TT.done.length + 1);
@@ -1313,13 +1328,20 @@ function timeTrial(opts) {
     var out = {}; order.forEach(function (e, i) { var x = fin[Math.min(i, fin.length - 1)]; if (x) out[e] = Math.ceil(x.t * 100) / 100; });
     return { fin: fin, out: out };
   }
+  function goalCmp(e, t) {
+    var g = goalFor(e, WK && WK.it, TT.ev), gs = g ? Math.round(g.t * 100) / 100 : null;
+    var gl = g ? '<span class="small" style="opacity:.8">' + g.label + ' ' + fmtT(gs) + '</span> ' : '';
+    if (t == null) return '<span>' + gl + '</span>';
+    var hit = gs != null && t <= gs + (g.label === 'Goal' ? 0.3 : 0);
+    return '<span>' + gl + '<b>' + fmtT(t) + '</b>' + (gs != null ? ' <b style="color:' + (hit ? 'var(--green)' : 'var(--yellow)') + '">' + (g.label === 'Best' ? (t < gs ? 'PR!' : '+' + (t - gs).toFixed(2)) : hit ? '✓' : '+' + (t - gs).toFixed(2)) + '</b>' : '') + '</span>';
+  }
   function finishHtml() {
     if (!XINGS.length) return '<div class="card small muted">No crossings caught at the line. Times can be added on each athlete\'s page.</div>';
     var ft = finishTimes();
     return '<div class="card" id="fin"><b>Finish times</b><div class="small muted" style="margin:2px 0 6px">Crossings caught (tap one to switch it off if it wasn\'t a runner). The last ' + lanes.filter(Boolean).length + ' are the finish.</div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">' + XINGS.map(function (x, i) { var isF = ft.fin.indexOf(x) >= 0; return '<button class="btn sm ' + (x.on ? (isF ? '' : 'alt') : 'alt') + '" data-x="' + i + '" style="' + (x.on ? '' : 'opacity:.4;text-decoration:line-through') + '">' + fmtT(Math.ceil(x.t * 100) / 100) + '</button>'; }).join('') + '</div>' +
       '<div class="small" style="margin-bottom:6px">Tap the runners <b>in the order they finished</b>:</div>' +
-      lanes.map(function (e) { if (!e) return ''; var k = order.indexOf(e); return '<button class="btn ' + (k >= 0 ? '' : 'alt') + ' wide" data-fo="' + esc(e) + '" style="margin:3px 0;display:flex;justify-content:space-between"><span>' + (k >= 0 ? (k + 1) + '. ' : '') + esc(person(e).name) + '</span><b>' + (ft.out[e] != null ? ft.out[e].toFixed(2) : '') + '</b></button>'; }).join('') +
+      lanes.map(function (e) { if (!e) return ''; var k = order.indexOf(e); return '<button class="btn ' + (k >= 0 ? '' : 'alt') + ' wide" data-fo="' + esc(e) + '" style="margin:3px 0;display:flex;justify-content:space-between"><span>' + (k >= 0 ? (k + 1) + '. ' : '') + esc(person(e).name) + '</span>' + goalCmp(e, ft.out[e]) + '</button>'; }).join('') +
       (order.length ? '<a href="#" class="small" id="foclr">Start the order over</a>' : '') + '</div>';
   }
   function bindFinish() {
@@ -1331,6 +1353,16 @@ function timeTrial(opts) {
   }
   function saveFinishTimes(started) {
     var out = finishTimes().out, d = localDay();
+    if (WK) {
+      Object.keys(out).forEach(function (e) {
+        var old = resultsForItem(WK.w.id, WK.k).filter(function (r) { return r.athlete === e; })[0] || {};
+        var vals = String(old.values || '').split(','); while (vals.length < TT.reps) vals.push('');
+        vals[TT.rep - 1] = fmtT(out[e]);
+        var rec = { workoutId: WK.w.id, athlete: e, item: WK.k, values: vals.join(','), done: vals.every(function (v) { return v.trim(); }), note: old.note || '' };
+        logResultSafe(rec).catch(function (er) { toast('Time for ' + first(person(e).name) + ' not saved: ' + er.message, 4000); });
+      });
+      order = []; XINGS = []; return;
+    }
     Object.keys(out).forEach(function (e) {
       var mark = out[e].toFixed(2), x = { athlete: e, event: TT.ev, mark: mark, timing: 'video', date: d, meet: 'Time trial (finish line camera)' };
       authed('logTime', x).then(function (id) { D.times.push({ id: id, date: d, athlete: e, event: TT.ev, mark: mark, timing: 'video', meet: x.meet }); }).catch(function (er) { toast('Time for ' + first(person(e).name) + ' not saved: ' + er.message, 4000); });
@@ -1375,7 +1407,7 @@ function timeTrial(opts) {
     clearInterval(tick);
     var mine = D.times.filter(function (t) { return t.date === localDay() && /^Time trial/.test(t.meet); });
     el.innerHTML = '<div class="top"><b style="color:var(--text)">' + esc(TT ? TT.ev : '') + ' · DONE</b><span></span></div><p>' + (TT && TT.queue.length ? TT.queue.length + ' still in line.' : 'Everyone in line has run.') + '</p>' +
-      '<div class="card small">Times saved to each athlete\'s Progress as hand times. Next event? Give them 10 minutes before switching from the 100 to the 200.</div>' +
+      '<div class="card small">' + (WK ? 'All ' + (TT ? TT.reps : '') + ' reps done. Times are saved on this workout part.' : 'Times saved to each athlete\'s Progress as hand times. Next event? Give them 10 minutes before switching from the 100 to the 200.') + '</div>' +
       '<div class="row2"><button class="btn" id="nx">Next event</button><button class="btn alt" id="cl">Close</button></div>';
     $('#nx', el).onclick = setup; $('#cl', el).onclick = close;
   }
@@ -1606,6 +1638,10 @@ function latestTrial(email, ev) {
   ev = String(ev).toLowerCase();
   var l = trialList(email).filter(function (t) { return t.ev.toLowerCase() === ev && !/^1900/.test(t.date) && !/All-time PR/.test(t.meet || '') && tsecs(t.mark) != null; });
   return l[0] || null;
+}
+function goalFor(email, it, ev) {   // {t: seconds, label}
+  if (it && itemPct(it) && itemDist(it)) { var b = latestTrial(email, itemDist(it)); return b ? { t: tsecs(b.mark) / (itemPct(it) / 100), label: 'Goal' } : null; }
+  var st = trialStat(email, ev); return st && tsecs(st.best.mark) != null ? { t: tsecs(st.best.mark), label: 'Best' } : null;
 }
 function pctHtml(email, it) {
   var p = itemPct(it), ev = itemDist(it); if (!p || !ev) return '';
