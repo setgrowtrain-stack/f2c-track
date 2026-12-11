@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='2.0.6';
+var BUILD='2.0.7';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1518,7 +1518,7 @@ function timeTrial(opts) {
       if (!bg || bg.length !== n) { bg = cur; return; }
       var ch = 0; for (k = 0; k < n; k++) if (Math.abs(cur[k] - bg[k]) > 30) ch++;
       var frac = ch / n;
-      if (!active && frac > 0.28 && frames > 15 && t - lastX > 0.15) { active = true; lastX = t; if (go && t > 0.5) { XINGS.push({ t: t, on: true }); showX(); } }
+      if (!active && frac > 0.28 && frames > 15 && t - lastX > 0.15) { active = true; lastX = t; if (go && t > 0.5) { XINGS.push({ t: t, on: t >= minFin() }); showX(); } }
       else if (active && frac < 0.1) active = false;
       if (!active) for (k = 0; k < n; k++) bg[k] = bg[k] * 0.85 + cur[k] * 0.15;   // the empty scene slowly updates (light changes)
     }
@@ -1559,10 +1559,12 @@ function timeTrial(opts) {
   }
   /* Finish times from the line camera: the last crossings are the finish (earlier ones are the start or lap 1).
      Coach taps runners in the order they finished; a crossing chip can be switched off if it wasn't a runner. */
-  var order = [], SPL = {};
+  var order = [], SPL = {}, FIX = {};
+  function minFin() { var m = /(\d+)/.exec(TT && TT.ev || ''); return m ? Number(m[1]) * 0.08 : 3; }   // nobody runs a 200 under 16 s: earlier crossings are the start
   function finishTimes() {
     var xs = XINGS.filter(function (x) { return x.on; }), n = lanes.filter(Boolean).length, fin = xs.slice(Math.max(0, xs.length - n));
     var out = {}; order.forEach(function (e, i) { var x = fin[Math.min(i, fin.length - 1)]; if (x) out[e] = Math.ceil(x.t * 100) / 100; });
+    Object.keys(FIX).forEach(function (e) { if (FIX[e] != null) out[e] = FIX[e]; });   // times typed in by the coach win
     return { fin: fin, out: out };
   }
   function goalCmp(e, t) {
@@ -1579,14 +1581,18 @@ function timeTrial(opts) {
       '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">' + XINGS.map(function (x, i) { var isF = ft.fin.indexOf(x) >= 0; return '<button class="btn sm ' + (x.on ? (isF ? '' : 'alt') : 'alt') + '" data-x="' + i + '" style="' + (x.on ? '' : 'opacity:.4;text-decoration:line-through') + '">' + fmtT(Math.ceil(x.t * 100) / 100) + '</button>'; }).join('') + '</div>' +
       '<div class="small" style="margin-bottom:6px">Tap the runners <b>in the order they finished</b>:</div>' +
       lanes.map(function (e) { if (!e) return ''; var k = order.indexOf(e); return '<button class="btn ' + (k >= 0 ? '' : 'alt') + ' wide" data-fo="' + esc(e) + '" style="margin:3px 0;display:flex;justify-content:space-between"><span>' + (k >= 0 ? (k + 1) + '. ' : '') + esc(person(e).name) + (SPL[e] != null ? ' <span class="small" style="opacity:.8">split ' + fmtT(SPL[e]) + '</span>' : '') + '</span>' + goalCmp(e, ft.out[e]) + '</button>'; }).join('') +
-      (order.length ? '<a href="#" class="small" id="foclr">Start the order over</a>' : '') + '</div>';
+      (order.length ? '<a href="#" class="small" id="foclr">Start the order over</a>' : '') +
+      '<details style="margin-top:10px"' + (Object.keys(FIX).length ? ' open' : '') + '><summary class="small" style="cursor:pointer;color:var(--blue2)">✏️ Type a time in (if one is wrong)</summary>' +
+      lanes.map(function (e) { if (!e) return ''; var v = FIX[e] != null ? FIX[e] : ft.out[e]; return '<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span style="flex:1">' + esc(person(e).name) + '</span><input data-fix="' + esc(e) + '" inputmode="decimal" placeholder="36.42" value="' + (v != null ? fmtT(v) : '') + '" style="width:110px;text-align:right"></div>'; }).join('') +
+      '<div class="small muted" style="margin-top:4px">Seconds like 36.42, or 1:05.30. Typed times are saved instead.</div></details></div>';
   }
   function bindFinish() {
     var box = $('#fin', el); if (!box) return;
-    function redraw() { box.outerHTML = finishHtml(); bindFinish(); }
+    function redraw() { if (!box.parentNode) return; box.outerHTML = finishHtml(); bindFinish(); }
     $$('[data-x]', box).forEach(function (b) { b.onclick = function () { var x = XINGS[Number(b.dataset.x)]; x.on = !x.on; redraw(); }; });
     $$('[data-fo]', box).forEach(function (b) { b.onclick = function () { var e = b.dataset.fo, k = order.indexOf(e); if (k >= 0) order.splice(k, 1); else order.push(e); redraw(); }; });
     var c = $('#foclr', box); if (c) c.onclick = function (ev) { ev.preventDefault(); order = []; redraw(); };
+    $$('[data-fix]', box).forEach(function (inp) { inp.onchange = function () { var v = tsecs(inp.value.trim()); if (inp.value.trim() && v == null) return toast('Type it like 36.42'); FIX[inp.dataset.fix] = inp.value.trim() ? Math.round(v * 100) / 100 : null; if (order.indexOf(inp.dataset.fix) < 0 && FIX[inp.dataset.fix] != null) order.push(inp.dataset.fix); redraw(); }; });
   }
   function saveFinishTimes(started) {
     var out = finishTimes().out, d = localDay();
@@ -1599,13 +1605,13 @@ function timeTrial(opts) {
         var rec = { workoutId: WK.w.id, athlete: e, item: WK.k, values: vals.join(','), done: vals.every(function (v) { return v.trim(); }), note: nt };
         logResultSafe(rec).catch(function (er) { toast('Time for ' + first(person(e).name) + ' not saved: ' + er.message, 4000); });
       });
-      order = []; XINGS = []; SPL = {}; return;
+      order = []; XINGS = []; SPL = {}; FIX = {}; return;
     }
     Object.keys(out).forEach(function (e) {
       var mark = out[e].toFixed(2), x = { athlete: e, event: TT.ev, mark: mark, timing: 'video', date: d, meet: 'Time trial (finish line camera' + (SPL[e] != null ? ', split ' + fmtT(SPL[e]) : '') + ')' };
       authed('logTime', x).then(function (id) { D.times.push({ id: id, date: d, athlete: e, event: TT.ev, mark: mark, timing: 'video', meet: x.meet }); }).catch(function (er) { toast('Time for ' + first(person(e).name) + ' not saved: ' + er.message, 4000); });
     });
-    order = []; XINGS = [];
+    order = []; XINGS = []; FIX = {};
   }
   function review(started, blob, end) {
     clearInterval(tick);
