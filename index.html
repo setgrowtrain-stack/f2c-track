@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='3.0.7';
+var BUILD='3.0.8';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1763,7 +1763,7 @@ function timeTrial(opts) {
     if (prev[0] && Number(prev[0]) < m.heat && prev[1]) { prev[1].split(',').forEach(function (c) { var p = c && D.people.filter(function (a) { return lnkCode(a.email) === c; })[0]; if (p) TT.queue = TT.queue.filter(function (x) { return x !== p.email; }); }); ttSave(); }
     if (onHeatScreen()) { clearInterval(tick); heat(); }
   });
-  var cam = null, rec = null, chunks = [], mime = '', raf = 0, XINGS = [];
+  var cam = null, rec = null, chunks = [], mime = '', raf = 0, XINGS = [], TAPS = {};
   function camOn() {   // rear camera, drawn onto a canvas with the clock so every frame carries its time
     if (cam) return Promise.resolve(cam);
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('This browser can\'t use the camera.'));
@@ -1776,6 +1776,7 @@ function timeTrial(opts) {
     var started = Date.now();
     el.innerHTML = '<div class="top"><b style="color:var(--text)">' + esc(TT.ev) + ' · HEAT ' + (TT.done.length + 1) + '</b><a href="#" id="ab">False start / restart</a></div>' +
       '<div style="position:relative;margin:8px 0"><canvas id="cv" style="width:100%;border-radius:12px;background:#000;display:block"></canvas><div id="recdot" class="small" style="position:absolute;bottom:8px;right:10px;color:#f05252;font-weight:700"></div></div>' +
+      '<div id="taps" style="display:flex;gap:6px;margin:4px 0">' + lanes.map(function (e, i) { return e ? '<button class="btn alt sm" data-tap="' + esc(e) + '" style="flex:1;padding:6px 4px;line-height:1.15">L' + (i + 1) + ' ' + esc(first(person(e).name)) + '<br><b data-tt>tap at line</b></button>' : ''; }).join('') + '</div>' +
       '<div style="position:sticky;bottom:0;z-index:3;background:var(--bg);padding:4px 0"><button class="btn ' + (LNK.role === 'finish' ? 'red' : '') + ' wide" id="stop" style="min-height:60px;font-size:24px;font-weight:900">' + (LNK.role === 'finish' ? 'STOP' : 'GO') + '</button></div>' +
       (LNK.role === 'finish' ? '<div class="card small" id="wgo" style="margin:4px 0;font-weight:700;color:var(--yellow)">Waiting for GO from the starter…</div>' : '<button class="btn alt sm wide" id="vgo" style="margin:4px 0"></button><div class="small muted" id="vheard" style="min-height:16px"></div>') +
       '<div class="small" id="xlist" style="margin:2px 0 4px;min-height:18px"></div>' +
@@ -1862,6 +1863,14 @@ function timeTrial(opts) {
       rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
       rec.start(500); $('#recdot', el).textContent = '● REC';
     }).catch(function (e) { $('#recdot', el).textContent = 'No camera: ' + e.message; });
+    TAPS = {};
+    $$('[data-tap]', el).forEach(function (b) { b.onclick = function () {
+      var e = b.dataset.tap, tt = $('[data-tt]', b);
+      if (!go) return toast('The clock isn\'t running yet.');
+      if (TAPS[e] != null) { delete TAPS[e]; tt.textContent = 'tap at line'; b.classList.add('alt'); return; }
+      TAPS[e] = Math.ceil((performance.now() - go) / 10) / 100; tt.textContent = fmtT(TAPS[e]); b.classList.remove('alt');
+      try { navigator.vibrate && navigator.vibrate(30); } catch (er) {}
+    }; });
     function goNow(at) { var sb = $('#stop', el); if (!sb || go) return; startNow(at); tiltOn(); sb.textContent = 'STOP'; sb.classList.add('red'); try { navigator.vibrate && navigator.vibrate(60); } catch (e) {} }
     if (autoAt) setTimeout(function () { goNow(autoAt); }, 0);   // GO was tapped on the heat screen: the clock starts from that tap
     var vb = $('#vgo', el), vh = $('#vheard', el);
@@ -1872,6 +1881,7 @@ function timeTrial(opts) {
     }
     $('#ab', el).onclick = function (e) { e.preventDefault(); vgoStop(); if (LNK.role === 'both') lnkSend({ k: 'recall', id: 'r' + Date.now().toString(36) + LNK.me }); stopRec(function () { chunks = []; heat(); }); };
     var runTok = Math.random(), remoteStop = false; run.tok = runTok;
+    if (!linked) lnkListen('go', function (m) { if (run.tok !== runTok || go || !document.body.contains(el)) return; var startMine = m.t - (LNK.off || 0); goNow(performance.now() - (Date.now() - startMine)); toast('GO from the starter phone.', 1500); });
     lnkListen('stop', function (m) { if (run.tok !== runTok || !go || !document.body.contains(el) || !$('#stop', el)) return; remoteStop = true; toast('Stopped from the other phone.', 1500); $('#stop', el).onclick(); });
     $('#stop', el).onclick = function () {
       if (!go && LNK.role !== 'finish') { goNow(); return; }
@@ -1891,6 +1901,7 @@ function timeTrial(opts) {
   function finishTimes() {
     var xs = XINGS.filter(function (x) { return x.on; }), n = lanes.filter(Boolean).length, fin = xs.slice(Math.max(0, xs.length - n));
     var out = {}; order.forEach(function (e, i) { var x = fin[Math.min(i, fin.length - 1)]; if (x) out[e] = Math.ceil(x.t * 100) / 100; });
+    Object.keys(TAPS).forEach(function (e) { if (TAPS[e] != null) out[e] = TAPS[e]; });   // runners tapped at the line
     Object.keys(FIX).forEach(function (e) { if (FIX[e] != null) out[e] = FIX[e]; });   // times typed in by the coach win
     return { fin: fin, out: out };
   }
@@ -1902,7 +1913,8 @@ function timeTrial(opts) {
     return '<span>' + gl + '<b>' + fmtT(t) + '</b>' + (gs != null ? ' <b style="color:' + (hit ? 'var(--green)' : 'var(--yellow)') + '">' + (g.label === 'Best' ? (t < gs ? 'PR!' : '+' + (t - gs).toFixed(2)) : hit ? '✓' : '+' + (t - gs).toFixed(2)) + '</b>' : '') + '</span>';
   }
   function finishHtml() {
-    if (!XINGS.length) return '<div class="card small muted">No crossings caught at the line. Times can be added on each athlete\'s page.</div>';
+    var tk = Object.keys(TAPS).filter(function (e) { return TAPS[e] != null; });
+    if (!XINGS.length) return tk.length ? '<div class="card"><b>Finish times (tapped at the line)</b>' + lanes.map(function (e, i) { return e ? '<div style="display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)"><span>L' + (i + 1) + ' ' + esc(person(e).name) + '</span>' + goalCmp(e, TAPS[e] != null ? TAPS[e] : null) + '</div>' : ''; }).join('') + '<div class="small muted" style="margin-top:6px">Save heat saves these times.</div></div>' : '<div class="card small muted">No crossings caught at the line. Next time, tap each runner\'s name as they cross. Times can be added on each athlete\'s page.</div>';
     var ft = finishTimes();
     return '<div class="card" id="fin"><b>Finish times</b><div class="small muted" style="margin:2px 0 6px">Crossings caught (tap one to switch it off if it wasn\'t a runner). The last ' + lanes.filter(Boolean).length + ' are the finish.</div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">' + XINGS.map(function (x, i) { var isF = ft.fin.indexOf(x) >= 0; return '<button class="btn sm ' + (x.on ? (isF ? '' : 'alt') : 'alt') + '" data-x="' + i + '" style="' + (x.on ? '' : 'opacity:.4;text-decoration:line-through') + '">' + fmtT(Math.ceil(x.t * 100) / 100) + '</button>'; }).join('') + '</div>' +
@@ -1935,13 +1947,13 @@ function timeTrial(opts) {
         var rec = { workoutId: WK.w.id, athlete: e, item: WK.k, values: vals.join(','), done: vals.every(function (v) { return v.trim(); }), note: nt };
         logResultSafe(rec).catch(function (er) { toast('Time for ' + first(person(e).name) + ' not saved: ' + er.message, 4000); });
       });
-      order = []; XINGS = []; SPL = {}; FIX = {}; return;
+      order = []; XINGS = []; SPL = {}; FIX = {}; TAPS = {}; return;
     }
     Object.keys(out).forEach(function (e) {
       var mark = out[e].toFixed(2), x = { athlete: e, event: TT.ev, mark: mark, timing: 'video', date: d, meet: 'Time trial (finish line camera' + (SPL[e] != null ? ', split ' + fmtT(SPL[e]) : '') + ')' };
       authed('logTime', x).then(function (id) { D.times.push({ id: id, date: d, athlete: e, event: TT.ev, mark: mark, timing: 'video', meet: x.meet }); }).catch(function (er) { toast('Time for ' + first(person(e).name) + ' not saved: ' + er.message, 4000); });
     });
-    order = []; XINGS = []; FIX = {};
+    order = []; XINGS = []; FIX = {}; TAPS = {};
   }
   function review(started, blob, end) {
     clearInterval(tick);
