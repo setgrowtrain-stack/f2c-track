@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='2.1.0';
+var BUILD='2.2.0';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1141,6 +1141,58 @@ function lnkStatus() {
   return alive ? '🔗 Finish camera connected' : 'Waiting for the finish camera phone…';
 }
 
+/* Voice start: say "On your mark, get set, go". The phone listens for the word "go", then starts the clock
+   from the moment the loud "Go" began (the microphone hears it right away; the word itself is only known a moment later). */
+var VGO = { on: false, rec: null, ctx: null, st: null, iv: 0, onsets: [], cb: null, msg: null };
+function vgoPref() { try { return localStorage.getItem('f2ct-voice') === '1'; } catch (e) { return false; } }
+function vgoSetPref(v) { try { localStorage.setItem('f2ct-voice', v ? '1' : '0'); } catch (e) {} }
+function vgoCan() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
+function vgoStop() {
+  VGO.on = false; VGO.cb = null; clearInterval(VGO.iv);
+  try { VGO.rec && VGO.rec.abort(); } catch (e) {} VGO.rec = null;
+  if (VGO.st) VGO.st.getTracks().forEach(function (t) { t.stop(); }); VGO.st = null;
+  try { VGO.ctx && VGO.ctx.close(); } catch (e) {} VGO.ctx = null;
+}
+function vgoStart(cb, msg) {   // cb(performance.now() time of the "Go"); msg(text) shows what it heard
+  vgoStop(); VGO.on = true; VGO.cb = cb; VGO.msg = msg || function () {}; VGO.onsets = [];
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { VGO.msg('This phone can\'t listen for "Go". Tap GO instead.'); VGO.on = false; return; }
+  // loudness: when did a shout begin?
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (st) {
+      if (!VGO.on) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
+      VGO.st = st; var AC = window.AudioContext || window.webkitAudioContext; VGO.ctx = new AC();
+      var an = VGO.ctx.createAnalyser(); an.fftSize = 512; VGO.ctx.createMediaStreamSource(st).connect(an);
+      var buf = new Float32Array(an.fftSize), base = 0.01, loud = false;
+      VGO.iv = setInterval(function () {
+        an.getFloatTimeDomainData(buf); var e = 0; for (var i = 0; i < buf.length; i++) e += buf[i] * buf[i]; var r = Math.sqrt(e / buf.length), now = performance.now();
+        if (!loud && r > Math.max(base * 4, 0.03)) { loud = true; VGO.onsets.push(now - 12); VGO.onsets = VGO.onsets.filter(function (t) { return now - t < 4000; }); }
+        else if (loud && r < Math.max(base * 2, 0.015)) loud = false;
+        if (!loud) base = base * 0.97 + r * 0.03;
+      }, 10);
+    }).catch(function () {});
+  }
+  function listen() {
+    if (!VGO.on) return;
+    var rec = new SR(); VGO.rec = rec; rec.lang = 'en-US'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+    rec.onresult = function (ev) {
+      if (!VGO.on) return;
+      for (var i = ev.resultIndex; i < ev.results.length; i++) {
+        var tx = String(ev.results[i][0].transcript || '').toLowerCase();
+        VGO.msg('Heard: "' + tx.trim() + '"');
+        if (/\b(go|goal|gold|ago)\b/.test(tx)) {
+          var now = performance.now(), o = VGO.onsets.filter(function (t) { return now - t < 2500 && now - t > 80; }), at = o.length ? o[o.length - 1] : now - 450;
+          var cb = VGO.cb; vgoStop(); if (cb) cb(at); return;
+        }
+      }
+    };
+    rec.onerror = function (e) { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { VGO.msg('Microphone is blocked. Allow it for this site, or tap GO.'); VGO.on = false; } };
+    rec.onend = function () { if (VGO.on) setTimeout(listen, 100); };
+    try { rec.start(); } catch (e) {}
+  }
+  listen();
+}
+function vgoBtnLabel(on) { return on ? '🎙 Voice start ON · say "On your mark, get set, go"' : '🎙 Voice start: off · tap to start with your voice'; }
 var TILT = null;
 function tiltOn() {
   if (tiltOn.done) return; tiltOn.done = 1;
@@ -1488,6 +1540,7 @@ function timeTrial(opts) {
       '<div class="card" id="fst" style="margin:0 0 8px;text-align:center"></div>' +
       '<div class="small muted" style="margin-bottom:8px">Tap GO right as you say "Go". The finish camera starts its clock from the moment of your tap.</div>' +
       '<button class="btn wide" id="sgo" style="min-height:220px;font-size:54px;font-weight:900">GO</button>' +
+      '<button class="btn alt sm wide" id="vgo" style="margin-top:8px"></button><div class="small muted" id="vheard" style="min-height:16px"></div>' +
       '<div id="sst" class="small" style="text-align:center;margin:10px 0;min-height:18px"></div>' +
       '<button class="btn alt wide" id="srec">False start (recall)</button>';
     var sure = 0;
@@ -1500,14 +1553,19 @@ function timeTrial(opts) {
     }
     lnkSend({ k: 'hi', id: 'h' + Date.now().toString(36) + LNK.me }); fst();
     tick = setInterval(function () { var x = $('#lst', el); if (x) x.innerHTML = lnkStatus(); fst(); }, 700);
-    $('#bk', el).onclick = function (e) { e.preventDefault(); clearInterval(tick); lnkClose(); setup(); };
-    $('#sgo', el).onclick = function () {
-      var t = Date.now(), id = 'g' + t.toString(36) + LNK.me, f = LNK.fin;
-      if ((!f || !f.armed) && Date.now() - sure > 4000) { sure = Date.now(); $('#sst', el).innerHTML = '<b style="color:var(--red)">⚠ The finish camera isn\'t on. Tap GO again within 4 seconds to send anyway.</b>'; return; }
+    $('#bk', el).onclick = function (e) { e.preventDefault(); vgoStop(); clearInterval(tick); lnkClose(); setup(); };
+    var vb = $('#vgo', el), vh = $('#vheard', el);
+    function vgoGo() { vgoStart(function (at) { sendGo(Date.now() - (performance.now() - at), true); setTimeout(function () { if (vgoPref() && $('#vgo', el)) vgoGo(); }, 1500); }, function (m) { if (vh) vh.textContent = m; }); }
+    vb.textContent = vgoBtnLabel(vgoPref()); if (vgoPref()) vgoGo();
+    vb.onclick = function () { var on = !vgoPref(); vgoSetPref(on); vb.textContent = vgoBtnLabel(on); if (on) vgoGo(); else { vgoStop(); vh.textContent = ''; } };
+    $('#sgo', el).onclick = function () { sendGo(Date.now()); };
+    function sendGo(t, voice) {
+      var id = 'g' + t.toString(36) + LNK.me, f = LNK.fin;
+      if (!voice && (!f || !f.armed) && Date.now() - sure > 4000) { sure = Date.now(); $('#sst', el).innerHTML = '<b style="color:var(--red)">⚠ The finish camera isn\'t on. Tap GO again within 4 seconds to send anyway.</b>'; return; }
       sure = 0;
       lnkSend({ k: 'go', id: id, t: t, ev: f && f.ev, heat: f && f.heat }); setTimeout(function () { lnkSend({ k: 'go', id: id, t: t, ev: f && f.ev, heat: f && f.heat }); }, 400);
       try { navigator.vibrate && navigator.vibrate(120); } catch (e) {}
-      $('#sst', el).innerHTML = '<b style="color:var(--green)">GO sent</b> for ' + (f ? esc(f.ev) + ' heat ' + f.heat : 'the finish camera') + ' at ' + new Date(t).toLocaleTimeString();
+      $('#sst', el).innerHTML = '<b style="color:var(--green)">GO sent' + (voice ? ' from your voice' : '') + '</b>' + (voice && (!f || !f.armed) ? ' <b style="color:var(--yellow)">(finish camera wasn\'t on)</b>' : '') + ' for ' + (f ? esc(f.ev) + ' heat ' + f.heat : 'the finish camera') + ' at ' + new Date(t).toLocaleTimeString();
     };
     $('#srec', el).onclick = function () { lnkSend({ k: 'recall', id: 'r' + Date.now().toString(36) + LNK.me }); $('#sst', el).innerHTML = '<b style="color:var(--yellow)">Recall sent.</b> The finish camera resets for a restart.'; };
   }
@@ -1517,7 +1575,7 @@ function timeTrial(opts) {
     return q.slice(0, per()).map(function (x) { return x.e; });
   }
   function heat() {
-    clearInterval(tick); go = 0; marks = blank();
+    vgoStop(); clearInterval(tick); go = 0; marks = blank();
     if (WK && !TT.queue.length && TT.rep < TT.reps) { TT.rep++; TT.queue = TT.order.slice(); TT.done = []; ttSave(); }
     var nx = nextThree(); lanes = idx().map(function (i) { return nx[i] || null; });
     if (!TT.queue.length) return finished();
@@ -1592,7 +1650,7 @@ function timeTrial(opts) {
     el.innerHTML = '<div class="top"><b style="color:var(--text)">' + esc(TT.ev) + ' · HEAT ' + (TT.done.length + 1) + '</b><a href="#" id="ab">False start / restart</a></div>' +
       '<div style="position:relative;margin:8px 0"><canvas id="cv" style="width:100%;border-radius:12px;background:#000;display:block"></canvas><div id="recdot" class="small" style="position:absolute;top:8px;right:10px;color:#f05252;font-weight:700"></div></div>' +
       '<div style="position:sticky;bottom:0;z-index:3;background:var(--bg);padding:4px 0"><button class="btn ' + (LNK.role === 'finish' ? 'red' : '') + ' wide" id="stop" style="min-height:60px;font-size:24px;font-weight:900">' + (LNK.role === 'finish' ? 'STOP' : 'GO') + '</button></div>' +
-      (LNK.role === 'finish' ? '<div class="card small" id="wgo" style="margin:4px 0;font-weight:700;color:var(--yellow)">Waiting for GO from the starter…</div>' : '') +
+      (LNK.role === 'finish' ? '<div class="card small" id="wgo" style="margin:4px 0;font-weight:700;color:var(--yellow)">Waiting for GO from the starter…</div>' : '<button class="btn alt sm wide" id="vgo" style="margin:4px 0"></button><div class="small muted" id="vheard" style="min-height:16px"></div>') +
       '<div class="small" id="xlist" style="margin:2px 0 4px;min-height:18px"></div>' +
       '<div class="small muted">' + (LNK.role === 'finish' ? '' : 'Line up the red line first: tap the picture right on the finish cone. Then tap GO as you say "Go". ') + 'Every time a runner breaks the line, the time is caught. Tap Stop after the last runner crosses.</div>' +
       '<button class="btn alt sm wide" id="ldir" style="margin-top:8px"></button>';
@@ -1601,9 +1659,10 @@ function timeTrial(opts) {
     var names = lanes.map(function (e, i) { return e ? 'L' + (i + 1) + ' ' + first(person(e).name) : ''; }).filter(String).join('   ');
     var linked = LNK.role === 'finish';
     go = 0;   // camera and line come up first; the clock starts on GO
-    function startNow() {
-    go = performance.now(); started = Date.now(); XINGS = []; showX();
-    if (LNK.role === 'both') { var gt = Date.now(), gid = 'g' + gt.toString(36) + LNK.me; lnkState({ ev: TT.ev, heat: TT.done.length + 1, armed: true, lanes: lanes.slice(), wk: WK ? WK.w.id + '|' + WK.k : '', rep: WK ? TT.rep : 0 }); lnkSend({ k: 'go', id: gid, t: gt, ev: TT.ev, heat: TT.done.length + 1 }); setTimeout(function () { lnkSend({ k: 'go', id: gid, t: gt, ev: TT.ev, heat: TT.done.length + 1 }); }, 400);
+    function startNow(at) {
+    vgoStop(); go = at || performance.now(); started = Date.now() - (performance.now() - go); XINGS = []; showX();
+    var vb = $('#vgo', el); if (vb) vb.style.display = 'none';
+    if (LNK.role === 'both') { var gt = started, gid = 'g' + gt.toString(36) + LNK.me; lnkState({ ev: TT.ev, heat: TT.done.length + 1, armed: true, lanes: lanes.slice(), wk: WK ? WK.w.id + '|' + WK.k : '', rep: WK ? TT.rep : 0 }); lnkSend({ k: 'go', id: gid, t: gt, ev: TT.ev, heat: TT.done.length + 1 }); setTimeout(function () { lnkSend({ k: 'go', id: gid, t: gt, ev: TT.ev, heat: TT.done.length + 1 }); }, 400);
       SPL = {}; LNK.on.split = []; lnkListen('split', function (m) { var p = D.people.filter(function (a) { return lnkCode(a.email) === m.code; })[0]; if (!p) return; if (m.t == null) delete SPL[p.email]; else SPL[p.email] = m.t; }); }
     }
     if (linked) {
@@ -1679,10 +1738,17 @@ function timeTrial(opts) {
       rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
       rec.start(500); $('#recdot', el).textContent = '● REC';
     }).catch(function (e) { $('#recdot', el).textContent = 'No camera: ' + e.message; });
-    $('#ab', el).onclick = function (e) { e.preventDefault(); if (LNK.role === 'both') lnkSend({ k: 'recall', id: 'r' + Date.now().toString(36) + LNK.me }); stopRec(function () { chunks = []; heat(); }); };
+    function goNow(at) { var sb = $('#stop', el); if (!sb || go) return; startNow(at); tiltOn(); sb.textContent = 'STOP'; sb.classList.add('red'); try { navigator.vibrate && navigator.vibrate(60); } catch (e) {} }
+    var vb = $('#vgo', el), vh = $('#vheard', el);
+    function vgoGo() { vgoStart(function (at) { goNow(at); if (vh) vh.textContent = 'GO! Started from your voice.'; }, function (m) { if (vh) vh.textContent = m; }); }
+    if (vb) {
+      vb.textContent = vgoBtnLabel(vgoPref()); if (vgoPref()) vgoGo();
+      vb.onclick = function () { var on = !vgoPref(); vgoSetPref(on); vb.textContent = vgoBtnLabel(on); if (on) vgoGo(); else { vgoStop(); if (vh) vh.textContent = ''; } };
+    }
+    $('#ab', el).onclick = function (e) { e.preventDefault(); vgoStop(); if (LNK.role === 'both') lnkSend({ k: 'recall', id: 'r' + Date.now().toString(36) + LNK.me }); stopRec(function () { chunks = []; heat(); }); };
     $('#stop', el).onclick = function () {
-      if (!go && LNK.role !== 'finish') { var sb = this; startNow(); tiltOn(); sb.textContent = 'STOP'; sb.classList.add('red'); try { navigator.vibrate && navigator.vibrate(60); } catch (e) {} return; }
-      var end = go ? (performance.now() - go) / 1000 : 0; stopRec(function (blob) { review(started, blob, end); }); };
+      if (!go && LNK.role !== 'finish') { goNow(); return; }
+      vgoStop(); var end = go ? (performance.now() - go) / 1000 : 0; stopRec(function (blob) { review(started, blob, end); }); };
   }
   function stopRec(cb) {
     cancelAnimationFrame(raf);
