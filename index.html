@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='2.0.9';
+var BUILD='2.1.0';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1185,6 +1185,54 @@ function outSheet(email, wid, k, after) {
     if (kind === 1) o.parts[key][email] = 1; if (kind === 2) o.all[email] = 1; outSave(o); closeSheet(); toast(kind ? first(person(email).name) + ' is out ' + (kind === 2 ? 'for today.' : 'of this part.') : first(person(email).name) + ' is back in.'); if (after) after(kind); }
   $('#o1', bd).onclick = function () { set(1); }; $('#o2', bd).onclick = function () { set(2); }; $('#o0', bd).onclick = function () { set(0); };
 }
+function readVideo(file, ev, prog, done) {
+  var v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = URL.createObjectURL(file);
+  var c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), W = 240, H = 135;
+  var big = document.createElement('canvas'), bx = big.getContext('2d');
+  var m = /(\d+)/.exec(ev || ''), minT = m ? Number(m[1]) * 0.08 : 3;
+  function seek(t) { return new Promise(function (res) { var ok = false; v.onseeked = function () { ok = true; res(); }; v.currentTime = t; setTimeout(function () { if (!ok) res(); }, 1500); }); }
+  v.onerror = function () { done(null, 'This video won\'t open here. Try it on a computer in Chrome.'); };
+  v.onloadedmetadata = async function () {
+    try {
+      var dur = v.duration; if (!isFinite(dur) || !dur) { v.currentTime = 1e6; await seek(1e6); dur = v.currentTime; }
+      H = Math.round(W * v.videoHeight / v.videoWidth); c.width = W; c.height = H;
+      // 1. find the red line (it is drawn on every frame)
+      await seek(Math.min(1, dur / 2)); x.drawImage(v, 0, 0, W, H);
+      var d = x.getImageData(0, 0, W, H).data, colN = new Array(W).fill(0), rowN = new Array(H).fill(0);
+      for (var yy = Math.round(H * 0.25); yy < H; yy++) for (var xx = 0; xx < W; xx++) { var i = (yy * W + xx) * 4; if (d[i] > 190 && d[i + 1] < 120 && d[i + 2] < 120) { colN[xx]++; rowN[yy]++; } }
+      var bc = colN.indexOf(Math.max.apply(null, colN)), br = rowN.indexOf(Math.max.apply(null, rowN));
+      var vert = colN[bc] >= rowN[br], pos = vert ? bc : br;
+      if ((vert ? colN[bc] : rowN[br]) < 10) return done(null, 'Couldn\'t find the red line in this video.');
+      // 2. watch a strip just beside the line (both sides, whichever changes more)
+      function strip() {
+        x.drawImage(v, 0, 0, W, H);
+        var a = vert ? x.getImageData(Math.max(0, pos - 5), Math.round(H * 0.25), 2, Math.round(H * 0.72)).data : x.getImageData(Math.round(W * 0.05), Math.max(0, pos - 5), Math.round(W * 0.9), 2).data;
+        var b = vert ? x.getImageData(Math.min(W - 2, pos + 4), Math.round(H * 0.25), 2, Math.round(H * 0.72)).data : x.getImageData(Math.round(W * 0.05), Math.min(H - 2, pos + 4), Math.round(W * 0.9), 2).data;
+        var o = new Float32Array(a.length / 2); for (var k = 0; k < a.length / 4; k++) { o[k] = a[k * 4] * .3 + a[k * 4 + 1] * .59 + a[k * 4 + 2] * .11; o[k + a.length / 4] = b[k * 4] * .3 + b[k * 4 + 1] * .59 + b[k * 4 + 2] * .11; }
+        return o;
+      }
+      var step = 0.1, bg = null, act = false, xs = [], last = -9, prev = null;
+      for (var t = 0; t <= dur; t += step) {
+        await seek(t); var cur = strip();
+        if (!bg) { bg = cur; continue; }
+        var ch = 0; for (var k = 0; k < cur.length; k++) if (Math.abs(cur[k] - bg[k]) > 30) ch++;
+        var frac = ch / cur.length;
+        if (!act && frac > 0.08 && t - last > 0.3) {
+          act = true; last = t;
+          // refine to the first frame (1/30 s) where the body reaches the line
+          var ft = t; for (var q = t - step + 1 / 30; q < t; q += 1 / 30) { await seek(q); var cc = strip(), n2 = 0; for (k = 0; k < cc.length; k++) if (Math.abs(cc[k] - bg[k]) > 30) n2++; if (n2 / cc.length > 0.08) { ft = q; break; } }
+          await seek(ft);
+          big.width = 480; big.height = Math.round(480 * v.videoHeight / v.videoWidth); bx.drawImage(v, 0, 0, big.width, big.height);
+          xs.push({ vt: ft, t: ft, img: big.toDataURL('image/jpeg', 0.7), who: '', saved: false, early: ft < minT });
+        } else if (act && frac < 0.03) act = false;
+        if (!act) for (k = 0; k < cur.length; k++) bg[k] = bg[k] * 0.85 + cur[k] * 0.15;
+        if (Math.round(t * 10) % 20 === 0) prog(Math.round(t / dur * 100));
+      }
+      URL.revokeObjectURL(v.src);
+      done(xs.filter(function (z) { return !z.early; }).map(function (z) { z.t = Math.round(z.t * 100) / 100; return z; }));
+    } catch (e) { done(null, 'Couldn\'t read this video: ' + e.message); }
+  };
+}
 function timeTrial(opts) {
   opts = opts || {};
   var WK = null;
@@ -1210,6 +1258,7 @@ function timeTrial(opts) {
       '<button class="btn' + (TT && TT.queue && TT.queue.length && !FILM ? ' alt' : '') + '" id="start" style="flex:1">Start heats</button>' +
       (TT && ((TT.queue && TT.queue.length) || (TT.runs && TT.runs.length)) && !FILM ? '<button class="btn alt" id="ttclr" style="flex:0 0 auto;padding:0 14px">Clear</button>' : '') + '</div>' +
       (WK ? '<div class="card small" style="margin:6px 0">' + (WK.it.reps > 1 ? '<b>' + WK.it.reps + ' reps</b> · ' : '') + (itemPct(WK.it) ? '<b style="color:var(--yellow)">' + itemPct(WK.it) + '% effort</b> · ' : '') + 'rest ' + esc(WK.it.rest || mmss(WKREST)) + '. Times save to this workout, not to time trials.</div>' : '') +
+      '<div style="margin:6px 0 2px"><a href="#" id="vread" class="small">📼 Read times from saved heat videos</a></div>' +
       '<label' + (WK ? ' style="display:none"' : '') + '>Event</label><div class="seg" id="ev"' + (WK ? ' style="display:none"' : '') + '>' + evs.map(function (e) { return '<button data-v="' + e + '">' + e + '</button>'; }).join('') + '</div>' +
       '<label>Runners per heat</label><div class="seg" id="per" style="display:grid;grid-template-columns:repeat(9,1fr);gap:5px">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button data-n="' + n + '" style="min-width:0;padding:10px 0"' + (n === per() ? ' class="on"' : '') + '>' + n + '</button>'; }).join('') + '</div>' +
       '<label>Phones</label><div class="seg" id="role"><button data-v="both">Start + Finish</button><button data-v="start">Starter</button><button data-v="finish">Finish</button><button data-v="split">Split</button></div><div class="small muted" id="roletip" style="margin-top:4px"></div>' +
@@ -1239,6 +1288,7 @@ function timeTrial(opts) {
     $$('#seed button', el).forEach(function (b) { if (b.dataset.v === SEED) b.classList.add('on'); b.onclick = function () { $$('#seed button', el).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); SEED = b.dataset.v; try { localStorage.setItem('f2ct-seed', SEED); } catch (e) {} seedTip(); }; });
     seedTip();
     var rs = $('#resume', el); if (rs) rs.onclick = function () { heat(); };
+    $('#vread', el).onclick = function (e) { e.preventDefault(); clearInterval(tick); videoReader(ev); };
     var tc = $('#ttclr', el); if (tc && WK) tc.textContent = 'Reset';
     if (tc) tc.onclick = function (e) { e.preventDefault(); if (tc.dataset.sure !== '1') { tc.dataset.sure = '1'; tc.textContent = 'Tap to clear'; tc.classList.remove('alt'); return; } TT = null; try { localStorage.removeItem(TTKEY); } catch (er) {} toast('Cleared. Start fresh.'); setup(); };
     var htg = $('#hereTg', el); if (htg) htg.onclick = function (e) { e.preventDefault(); setup.showAll = !setup.showAll; setup(); };
@@ -1378,6 +1428,58 @@ function timeTrial(opts) {
     lnkSend({ k: 'hi', id: 'h' + Date.now().toString(36) + LNK.me }); paint();
     tick = setInterval(function () { var x = $('#lst', el); if (x) x.innerHTML = lnkStatus(); if (g0) { var big = $('#spclk', el); if (big) big.textContent = fmtT((Date.now() - g0) / 1000); } }, 100);
     $('#bk', el).onclick = function (e) { e.preventDefault(); if (kf) saveSplits(kf, got, src); clearInterval(tick); cancelAnimationFrame(sraf); camOff(); lnkClose(); setup(); };
+  }
+  /* Read times from saved heat videos (the ones in Drive or saved to the phone). Each video has the red line and the clock
+     drawn on every frame. The app finds the red line, watches a thin strip beside it frame by frame, and shows a picture of
+     every crossing with the clock in it. The coach taps which runner it was and the time is saved. */
+  function videoReader(ev) {
+    var kids = WK ? athletes().filter(function (a) { return !isOut(a.email, WK.w.id, WK.k); }) : athletesHere();
+    var reps = WK ? Math.max(1, Number(WK.it.reps) || 1) : 1, jobs = [];
+    el.innerHTML = '<div class="top"><a href="#" id="vbk">‹ Back</a><b style="color:var(--text)">READ TIMES FROM VIDEOS</b><span style="width:40px"></span></div>' +
+      '<div class="card small" style="margin:8px 0">Save the heat videos to this phone or computer first (in Google Drive: open the folder <b>Fit 2 Compete Track Videos</b>, select them, Download). Then pick them here. You can pick them all at once.</div>' +
+      '<label class="btn wide" style="display:block;text-align:center">Pick videos<input type="file" id="vf" accept="video/*" multiple style="display:none"></label>' +
+      '<div id="vl" style="margin-top:10px"></div>';
+    $('#vbk', el).onclick = function (e) { e.preventDefault(); setup(); };
+    $('#vf', el).onchange = function () {
+      var fs = [].slice.call(this.files);
+      fs.forEach(function (f) { var m = /heat\s*(\d+)\s*h([0-9a-z]+)/i.exec(f.name); jobs.push({ f: f, heat: m ? Number(m[1]) : 0, at: m ? parseInt(m[2], 36) : f.lastModified, x: null, rep: 1 }); });
+      jobs.sort(function (a, b) { return a.at - b.at; });
+      var rep = 1, last = 0; jobs.forEach(function (j) { if (j.heat && j.heat <= last) rep++; last = j.heat || last; j.rep = Math.min(rep, reps); });
+      paint(); go(0);
+    };
+    function paint() {
+      $('#vl', el).innerHTML = jobs.map(function (j, n) {
+        return '<div class="card" style="margin:8px 0"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Heat ' + (j.heat || '?') + '</b>' +
+          (WK && reps > 1 ? '<select data-rep="' + n + '">' + Array.apply(null, Array(reps)).map(function (_, i) { return '<option value="' + (i + 1) + '"' + (j.rep === i + 1 ? ' selected' : '') + '>Rep ' + (i + 1) + '</option>'; }).join('') + '</select>' : '') + '</div>' +
+          '<div class="small muted">' + esc(j.f.name) + '</div>' +
+          (j.x == null ? '<div class="small" style="margin-top:6px;color:var(--yellow)">' + (j.msg || 'Waiting…') + '</div>' :
+            (j.x.length ? j.x.map(function (c, k) {
+              return '<div style="border-top:1px solid var(--line);margin-top:8px;padding-top:8px"><img src="' + c.img + '" style="width:100%;border-radius:8px">' +
+                '<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="small muted">Clock in the picture says:</span><input data-vt="' + n + '|' + k + '" inputmode="decimal" value="' + (c.t != null ? fmtT(c.t) : '') + '" style="width:96px;text-align:right"></div>' +
+                '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' + kids.map(function (a) { return '<button class="btn sm ' + (c.who === a.email ? '' : 'alt') + '" data-vk="' + n + '|' + k + '|' + esc(a.email) + '">' + esc(first(a.name)) + '</button>'; }).join('') + '<button class="btn sm alt" data-vk="' + n + '|' + k + '|">Not a runner</button></div>' +
+                (c.saved ? '<div class="small" style="color:var(--green);margin-top:4px">Saved ✓ ' + esc(first(person(c.who).name)) + ' ' + fmtT(c.t) + '</div>' : '') + '</div>';
+            }).join('') : '<div class="small muted" style="margin-top:6px">No crossings found in this video.</div>')) + '</div>';
+      }).join('');
+      $$('[data-rep]', el).forEach(function (s) { s.onchange = function () { jobs[Number(s.dataset.rep)].rep = Number(s.value); }; });
+      $$('[data-vt]', el).forEach(function (inp) { inp.onchange = function () { var q = inp.dataset.vt.split('|'), c = jobs[q[0]].x[q[1]], v = tsecs(inp.value); if (v == null) return toast('Type it like 36.42'); c.t = Math.round(v * 100) / 100; if (c.who) save(jobs[q[0]], c); }; });
+      $$('[data-vk]', el).forEach(function (b) { b.onclick = function () { var q = b.dataset.vk.split('|'), j = jobs[q[0]], c = j.x[q[1]]; c.who = q[2] || ''; if (c.who) save(j, c); else c.saved = false; paint(); }; });
+    }
+    function save(j, c) {
+      var mark = fmtT(c.t);
+      if (WK) {
+        var old = resultsForItem(WK.w.id, WK.k).filter(function (r) { return r.athlete === c.who; })[0] || {};
+        var vals = String(old.values || '').split(','); while (vals.length < reps) vals.push('');
+        vals[j.rep - 1] = mark;
+        var rec = { workoutId: WK.w.id, athlete: c.who, item: WK.k, values: vals.join(','), done: vals.every(function (v) { return v.trim(); }), note: old.note || '' };
+        logResultSafe(rec).then(function () { D.results = D.results.filter(function (r) { return !(r.workoutId === rec.workoutId && r.athlete === rec.athlete && r.item === rec.item); }).concat([rec]); });
+      } else authed('logTime', { athlete: c.who, event: ev, mark: mark, timing: 'video', date: localDay(), meet: 'Time trial (read from video)' }).catch(fail);
+      c.saved = true;
+    }
+    function go(n) {
+      if (n >= jobs.length) return;
+      var j = jobs[n]; j.msg = 'Reading the video…'; paint();
+      readVideo(j.f, ev, function (pct) { j.msg = 'Reading the video… ' + pct + '%'; var d = $$('#vl .card')[n]; if (d) { var m = $('.small[style*="yellow"]', d); if (m) m.textContent = j.msg; } }, function (xs, err) { j.x = xs || []; if (err) { j.x = null; j.msg = err; } paint(); go(n + 1); });
+    }
   }
   function starter() {
     clearInterval(tick);
