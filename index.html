@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='3.0.3';
+var BUILD='3.0.4';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1623,7 +1623,7 @@ function timeTrial(opts) {
     function stCam() {
       var b = $('#scam', el), box = $('#sprev', el); if (!b || !box) return;
       b.textContent = stc ? '📷 Hide camera' : '📷 Show camera (check the start line)';
-      if (stc) { tiltOn(); camOn().then(function (st) { if (stc && document.body.contains(box)) { linePreview(box, st, 'f2ct-line-start', function () { var f = LNK.fin; return { big: stAt ? fmtT((Date.now() - stAt) / 1000) : (f && f.armed ? 'READY' : 'WAIT'), sub: f ? f.ev + ' · heat ' + f.heat : 'No heat yet', lines: f ? (f.ln || []).map(function (c, i) { return c ? 'L' + (i + 1) + '  ' + lnkWho(c) : ''; }).filter(String) : [] }; }); var t = document.createElement('div'); t.className = 'small muted'; t.textContent = 'Tap the picture to put the red line on the start line.'; box.appendChild(t); } }).catch(function (e) { box.innerHTML = '<div class="small muted">No camera: ' + esc(e.message) + '</div>'; }); }
+      if (stc) { tiltOn(); camOn().then(function (st) { if (stc && document.body.contains(box)) { linePreview(box, st, 'f2ct-line-start', function () { var f = LNK.fin; return { big: stAt ? fmtT((Date.now() - stAt) / 1000) : (f && f.armed ? 'READY' : 'WAIT'), sub: f ? f.ev + ' · heat ' + f.heat : (TT ? TT.ev + ' · heat ' + (TT.done.length + 1) : ''), lines: f && (f.ln || []).some(Boolean) ? f.ln.map(function (c, i) { return c ? 'L' + (i + 1) + '  ' + lnkWho(c) : ''; }).filter(String) : lanes.map(function (e, i) { return e ? 'L' + (i + 1) + '  ' + person(e).name : ''; }).filter(String) }; }); var t = document.createElement('div'); t.className = 'small muted'; t.textContent = 'Tap the picture to put the red line on the start line.'; box.appendChild(t); } }).catch(function (e) { box.innerHTML = '<div class="small muted">No camera: ' + esc(e.message) + '</div>'; }); }
       else { box.innerHTML = ''; camOff(); }
     }
     $('#scam', el).onclick = function () { stc = !stc; try { localStorage.setItem('f2ct-stcam', stc ? '1' : '0'); } catch (e) {} stCam(); };
