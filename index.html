@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='3.0.2';
+var BUILD='3.0.3';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1214,8 +1214,20 @@ function vgoStart(cb, msg) {   // cb(performance.now() time of the "Go"); msg(te
   listen();
 }
 function vgoBtnLabel(on) { return on ? '🎙 Voice start ON · say "On your mark, get set, go"' : '🎙 Voice start: off · tap to start with your voice'; }
+/* The same top band on every camera screen: clock or READY on the left, event and heat under it, one line per lane on the right.
+   Sized from the short side of the picture so it stays small whether the phone is upright or sideways. */
+function drawBand(x, w, h, big, sub, lines, k) {   // k = picture pixels per screen pixel, so every phone shows the same size
+  k = k || 1; var m = Math.min(w, h) / k;
+  var fs = Math.round(Math.max(14, Math.min(22, m / 12)) * k), ls = Math.round(Math.max(11, Math.min(14, m / 18)) * k), sf = Math.round(10 * k);
+  var band = Math.max(fs * 1.2 + sf * 1.5, ls * 1.3 * lines.length + ls * 0.5);
+  x.fillStyle = 'rgba(0,0,0,.62)'; x.fillRect(0, 0, w, band); x.textBaseline = 'top';
+  x.fillStyle = '#5ccfe9'; x.font = '800 ' + fs + 'px Arial'; x.fillText(big, fs * 0.3, fs * 0.15);
+  var bw = x.measureText(big).width; x.fillStyle = '#fff'; x.font = '700 ' + sf + 'px Arial'; x.fillText(sub, fs * 0.3, fs * 1.2);
+  var lx = Math.max(fs * 0.3 + Math.max(bw, x.measureText(sub).width) + fs * 0.6, w * 0.38); x.font = '700 ' + ls + 'px Arial';
+  lines.forEach(function (t, i) { x.fillStyle = '#fff'; x.fillText(t, lx, ls * 0.3 + i * ls * 1.3, w - lx - fs * 0.3); });
+}
 /* Live camera with the red line, for lining runners up before GO on any phone. Tap the picture to move the line. */
-function linePreview(box, stream, key) {
+function linePreview(box, stream, key, info) {
   var v = document.createElement('video'), c = document.createElement('canvas');
   v.muted = true; v.playsInline = true; v.autoplay = true; v.srcObject = stream; v.style.cssText = 'width:100%;display:block;border-radius:12px;background:#000';
   c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;cursor:crosshair';
@@ -1233,6 +1245,7 @@ function linePreview(box, stream, key) {
     var w = c.clientWidth, h = c.clientHeight; if (c.width !== w) c.width = w; if (c.height !== h) c.height = h;
     var x = c.getContext('2d'); x.clearRect(0, 0, w, h); x.fillStyle = 'rgba(240,82,82,.95)';
     if (dir() === 'h') x.fillRect(0, Math.round(lx * h) - 2, w, 4); else x.fillRect(Math.round(lx * w) - 2, 0, 4, h);
+    if (info) { var o = info(); if (o) drawBand(x, w, h, o.big, o.sub, o.lines || []); }
     requestAnimationFrame(loop);
   })();
 }
@@ -1610,7 +1623,7 @@ function timeTrial(opts) {
     function stCam() {
       var b = $('#scam', el), box = $('#sprev', el); if (!b || !box) return;
       b.textContent = stc ? '📷 Hide camera' : '📷 Show camera (check the start line)';
-      if (stc) { tiltOn(); camOn().then(function (st) { if (stc && document.body.contains(box)) { linePreview(box, st, 'f2ct-line-start'); var t = document.createElement('div'); t.className = 'small muted'; t.textContent = 'Tap the picture to put the red line on the start line.'; box.appendChild(t); } }).catch(function (e) { box.innerHTML = '<div class="small muted">No camera: ' + esc(e.message) + '</div>'; }); }
+      if (stc) { tiltOn(); camOn().then(function (st) { if (stc && document.body.contains(box)) { linePreview(box, st, 'f2ct-line-start', function () { var f = LNK.fin; return { big: stAt ? fmtT((Date.now() - stAt) / 1000) : (f && f.armed ? 'READY' : 'WAIT'), sub: f ? f.ev + ' · heat ' + f.heat : 'No heat yet', lines: f ? (f.ln || []).map(function (c, i) { return c ? 'L' + (i + 1) + '  ' + lnkWho(c) : ''; }).filter(String) : [] }; }); var t = document.createElement('div'); t.className = 'small muted'; t.textContent = 'Tap the picture to put the red line on the start line.'; box.appendChild(t); } }).catch(function (e) { box.innerHTML = '<div class="small muted">No camera: ' + esc(e.message) + '</div>'; }); }
       else { box.innerHTML = ''; camOff(); }
     }
     $('#scam', el).onclick = function () { stc = !stc; try { localStorage.setItem('f2ct-stcam', stc ? '1' : '0'); } catch (e) {} stCam(); };
@@ -1831,15 +1844,7 @@ function timeTrial(opts) {
         try { watch(t); } catch (e) {}
         ctx.fillStyle = 'rgba(240,82,82,.9)'; if (LDIR === 'h') ctx.fillRect(0, Math.round(lineX * cv.height) - 2, cv.width, 4); else ctx.fillRect(Math.round(lineX * cv.width) - 2, 0, 4, cv.height);
       } else { cv.width = 640; cv.height = 360; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); }
-      /* Top band: clock (or READY) on the left, one line per lane on the right, so every runner's name shows. */
-      var fs = Math.round(cv.height / 11), ls = Math.round(fs * 0.8), ln = lanes.map(function (e, i) { return e ? 'L' + (i + 1) + '  ' + person(e).name : ''; }).filter(String);
-      var band = Math.max(fs * 1.9, ls * 1.25 * (ln.length + 1) + ls * 0.4);
-      ctx.fillStyle = 'rgba(0,0,0,.62)'; ctx.fillRect(0, 0, cv.width, band);
-      ctx.textBaseline = 'top'; ctx.fillStyle = '#5ccfe9'; ctx.font = '800 ' + fs + 'px Arial';
-      var big = go ? fmtT(t) : (LNK.role === 'finish' ? 'WAIT' : 'READY'); ctx.fillText(big, fs * 0.3, fs * 0.2);
-      ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.round(fs * 0.45) + 'px Arial'; ctx.fillText(TT.ev + ' · heat ' + (TT.done.length + 1), fs * 0.3, fs * 1.3);
-      var lx = Math.max(fs * 0.3 + ctx.measureText(big).width + fs * 0.8, cv.width * 0.42); ctx.font = '700 ' + ls + 'px Arial';
-      ln.forEach(function (x, i) { ctx.fillStyle = i % 2 ? '#e8f6fb' : '#fff'; ctx.fillText(x, lx, ls * 0.3 + i * ls * 1.25, cv.width - lx - fs * 0.3); });
+      drawBand(ctx, cv.width, cv.height, go ? fmtT(t) : (LNK.role === 'finish' ? 'WAIT' : 'READY'), TT.ev + ' · heat ' + (TT.done.length + 1), lanes.map(function (e, i) { return e ? 'L' + (i + 1) + '  ' + person(e).name : ''; }).filter(String), cv.width / (cv.clientWidth || cv.width));
       raf = requestAnimationFrame(draw);
     }
     draw();
