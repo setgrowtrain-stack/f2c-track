@@ -80,7 +80,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://practice.f2c/api';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='2.3.3';
+var BUILD='2.3.4';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1896,7 +1896,7 @@ function videoHtml(url) {
 /* Stop-action pictures of the warmup drills (drawn for this app, side view), flipped every 0.7 s. */
 /* Pictures for core moves and stretches named inside a workout part's text, like "1) Front plank ... 2) Side plank". */
 // 5th item: real photos (two frames) from the public domain Free Exercise DB, same as the main Fit 2 Compete app
-var MOVEPIC = [[/front plank|^\s*plank/i, 'plank', 1, 'Plank', 'Plank'], [/side plank/i, 'side-plank', 1, 'Side plank', 'Side_Bridge'], [/dead bug/i, 'dead-bug', 2, 'Dead bug', 'Dead_Bug'], [/superman/i, 'superman', 2, 'Superman', 'Superman'], [/mountain climb/i, 'mountain-climbers', 2, 'Mountain climbers', 'Mountain_Climbers'],
+var MOVEPIC = [[/front plank|^\s*plank/i, 'plank', 1, 'Plank', 'Plank'], [/side plank/i, 'side-plank', 1, 'Side plank', 'Side_Bridge'], [/dead bug/i, 'dead-bug', 2, 'Dead bug', 'Dead_Bug'], [/superman/i, 'superman', 2, 'Superman', 'Superman'], [/scissor/i, 'scissor', 2, 'Scissor kicks', 'Scissor_Kick'], [/mountain climb/i, 'mountain-climbers', 2, 'Mountain climbers', 'Mountain_Climbers'],
   [/glute bridge/i, 'glute-bridge', 2, 'Glute bridge', 'Butt_Lift_Bridge'], [/bird dog/i, 'bird-dog', 2, 'Bird dog'], [/figure 4|figure four/i, 'figure-4', 1, 'Figure 4 stretch'],
   [/hamstring/i, 'lying-hamstring', 1, 'Lying hamstring stretch', 'Leg-Up_Hamstring_Stretch'], [/quad/i, 'standing-quad', 1, 'Standing quad stretch'], [/hip flexor/i, 'hip-flexor', 1, 'Hip flexor stretch', 'Kneeling_Hip_Flexor'], [/calf/i, 'calf', 1, 'Calf stretch', 'Calf_Stretch_Hands_Against_Wall']];
 function mvSrc(m, i) { return m.ph ? 'drills/photo/' + m.ph + '-' + i + '.jpg' : 'drills/' + m.pic + '-' + i + '.webp'; }
