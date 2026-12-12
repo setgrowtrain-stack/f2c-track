@@ -122,7 +122,7 @@
       '#pwho button{width:240px;padding:16px;font:700 18px system-ui;border-radius:12px;border:0;background:#f97316;color:#111}';
     document.head.appendChild(s);
     var b = document.createElement('div'); b.id = 'pbar';
-    b.innerHTML = '<span>TEST MODE · made-up kids, not the real team</span><span><button id="preset">Reset test</button> <button id="pback">Back to real app</button></span>';
+    b.innerHTML = '<span>TEST MODE · made-up kids</span><span><button id="preset">Reset test</button> <button id="pback">Real app</button></span>';
     document.body.appendChild(b);
     b.querySelector('#pback').onclick = function () { location.href = '../'; };
     var n = 0; b.querySelector('#preset').onclick = function () { if (++n === 2) F2C_PRACTICE.reset(); else { this.textContent = 'Tap again to wipe'; var me = this; setTimeout(function () { n = 0; me.textContent = 'Reset test'; }, 3000); } };

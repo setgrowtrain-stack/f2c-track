@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='2.6.2';
+var BUILD='2.7.0';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -783,7 +783,7 @@ function dayMode(ws, withWarmup, resume, jump) {
     var c = $('[data-wj="' + k + '"]', el), box = $('#wus', el); if (c && box) box.scrollLeft = c.offsetLeft - box.clientWidth / 2 + c.offsetWidth / 2;
   }
   function demoBtn(m) {
-    return m.video ? '<div style="margin-top:10px"><button class="btn alt sm" id="vid">▶ Watch the team demo</button></div>' : (DRILLPIC[m.name] || WUPHOTO[m.name]) ? '' : '<div class="muted small" style="margin-top:10px">Team demo video coming. A coach can add it in the warmup editor.</div>';
+    return m.video ? '<div style="margin-top:10px"><button class="btn alt sm" id="vid">▶ Watch the team demo</button></div>' : (DRILLPIC[m.name] || WUPHOTO[m.name] || WUVIDEO[m.name]) ? '' : '<div class="muted small" style="margin-top:10px">Team demo video coming. A coach can add it in the warmup editor.</div>';
   }
   function shareWu(m) {
     var idx = []; steps.forEach(function (s, i) { if (s.wu) idx.push(i); }); wuShare(m.name, idx.indexOf(k) + 1, idx.length);
@@ -1912,12 +1912,13 @@ function movesHtml(it) {
   var ms = movesOf(it); if (!ms.length) return '';
   return '<div style="display:flex;gap:8px;overflow-x:auto;padding:6px 0 4px">' + ms.map(function (m, j) {
     return '<button class="mvb" data-mv="' + j + '" data-mt="' + esc(JSON.stringify(m)) + '" style="flex:0 0 auto;width:96px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px;color:var(--text)">' +
-      '<div style="height:60px;display:flex;align-items:center;justify-content:center"><img src="' + mvSrc(m, m.n - 1) + '" alt="" style="max-width:100%;max-height:60px;border-radius:6px"></div><div style="font-size:11px;line-height:1.2;margin-top:2px">' + esc(m.title) + '</div></button>';
+      '<div style="height:60px;display:flex;align-items:center;justify-content:center"><img src="' + (PICVIDEO[m.pic] ? 'drills/video/' + PICVIDEO[m.pic] + '.jpg' : mvSrc(m, m.n - 1)) + '" alt="" style="max-width:100%;max-height:60px;border-radius:6px"></div><div style="font-size:11px;line-height:1.2;margin-top:2px">' + esc(m.title) + '</div></button>';
   }).join('') + '</div>';
 }
 document.addEventListener('click', function (e) {
   var b = e.target.closest && e.target.closest('.mvb'); if (!b) return;
   var m = JSON.parse(b.dataset.mt), imgs = '';
+  if (PICVIDEO[m.pic]) { openSheet(m.title, vidBox(PICVIDEO[m.pic]) + '<p style="font-size:16px">' + esc(m.text) + '</p>'); return; }
   for (var i = 0; i < m.n; i++) imgs += '<img src="' + mvSrc(m, i) + '" alt="" style="position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;border-radius:10px;opacity:' + (i ? 0 : 1) + '">';
   openSheet(m.title, '<div class="dpic" data-n="' + m.n + '" style="position:relative;height:min(34vh,260px);margin:8px 0;background:radial-gradient(circle at 50% 60%,rgba(92,207,233,.12),transparent 70%);border-radius:14px">' + imgs + '</div><p style="font-size:16px">' + esc(m.text) + '</p>');
   animPics();
@@ -2184,8 +2185,16 @@ var DRILLPIC = {"Knee hugs": ["knee-hugs", 2], "Toy soldiers": ["toy-soldiers", 
 var WUPHOTO = { 'Arm swings': ['Arm_Circles-0', 'Arm_Circles-1'], 'Leg swings': ['Front_Leg_Raises-0', 'Front_Leg_Raises-1', 'Side_Leg_Raises-0', 'Side_Leg_Raises-1'],
   'Walking hurdle stretch': ['Standing_Hip_Circles-0', 'Standing_Hip_Circles-1'], 'Trunk twists': ['Torso_Rotation-0', 'Torso_Rotation-1'],
   'Hurdle stretch': ['Seated_Floor_Hamstring_Stretch-0'], 'Forward/back/side hurdle stretch': ['Seated_Floor_Hamstring_Stretch-0'] };
+/* Real demo clips (U.S. Marine Corps via DVIDS, public domain), trimmed to short muted loops. */
+var WUVIDEO = { 'Knee hugs': 'knee-hugs', 'Toy soldiers': 'toy-soldiers', 'A skips': 'a-skips', 'B skips': 'b-skips', 'High knees': 'high-knees', 'Butt kicks': 'butt-kicks', 'High skips': 'high-skips' };
+var PICVIDEO = { 'standing-quad': 'standing-quad' };   // workout stretch pictures that have a clip
+var DVIDS_NOTE = '<div class="muted" style="font-size:10px;margin:-4px 0 6px">Clip: U.S. Marine Corps via DVIDS. Its appearance does not imply Department of War endorsement.</div>';
+function vidBox(v) { return '<div style="height:min(34vh,260px);margin:8px 0;border-radius:14px;overflow:hidden;background:#000"><video src="drills/video/' + v + '.mp4" poster="drills/video/' + v + '.jpg" autoplay muted loop playsinline style="width:100%;height:100%;object-fit:contain"></video></div>' + DVIDS_NOTE; }
+WUPHOTO['Seated twist'] = ['RepDB_Seated_Spinal_Twist-0'];
 function drillPic(name) {
+  if (WUVIDEO[name]) return vidBox(WUVIDEO[name]);
   var ph = WUPHOTO[name];
+  if (ph && /^RepDB/.test(ph[0])) return '<div style="height:min(34vh,260px);margin:8px 0;border-radius:14px;overflow:hidden;background:#fff"><img src="drills/photo/' + ph[0] + '.jpg" alt="" style="width:100%;height:100%;object-fit:contain"></div><div class="muted" style="font-size:10px;margin:-4px 0 6px">Exercise data by <a href="https://repdb.co" target="_blank" rel="nofollow">RepDB (repdb.co)</a></div>';
   if (ph) return '<div class="dpic" data-n="' + ph.length + '" style="position:relative;height:min(34vh,260px);margin:8px 0;border-radius:14px;overflow:hidden;background:#fff">' + ph.map(function (f, i) { return '<img src="drills/photo/' + f + '.jpg" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:' + (i ? 0 : 1) + '">'; }).join('') + '</div>';
   var d = DRILLPIC[name] || (/800|jog/i.test(name) ? DRILLPIC['800 m jog'] : null); if (!d) return '';
   var imgs = ''; for (var i = 0; i < d[1]; i++) imgs += '<img src="drills/' + d[0] + '-' + i + '.webp" alt="" style="position:absolute;inset:0;margin:auto;height:100%;opacity:' + (i ? 0 : 1) + '">';
@@ -2201,7 +2210,7 @@ function animPics() {
 }
 function moveSheet(order) {
   var m = D.warmups.filter(function (w) { return w.order === order; })[0]; if (!m) return;
-  openSheet(m.name, drillPic(m.name) + '<div class="dose" style="color:var(--blue2);font-weight:700;font-size:18px">' + esc(m.dose) + '</div><p style="font-size:16px">' + esc(m.cues) + '</p>' + (m.video || !(DRILLPIC[m.name] || WUPHOTO[m.name]) ? videoHtml(m.video) : '')); animPics();
+  openSheet(m.name, drillPic(m.name) + '<div class="dose" style="color:var(--blue2);font-weight:700;font-size:18px">' + esc(m.dose) + '</div><p style="font-size:16px">' + esc(m.cues) + '</p>' + (m.video || !(DRILLPIC[m.name] || WUPHOTO[m.name] || WUVIDEO[m.name]) ? videoHtml(m.video) : '')); animPics();
 }
 function warmupMode(where, resume, jump) {
   var list = D.warmups.slice(), i = 0, started = Date.now(), done = {};
