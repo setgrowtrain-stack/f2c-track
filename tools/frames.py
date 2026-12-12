@@ -18,4 +18,6 @@ F = {
  'calf': (SIDE,[P(lean=18,hipL=-22,kneeL=25,hipR=22,kneeR=0,ankleR=-22,ankleL=-10,shL=-75,shR=-75,elL=-25,elR=-25)]),
  'swimmers': (LOW,[P(lean=86,shL=-185,shR=-165,elL=0,elR=0,hipL=12,hipR=-4,kneeL=0,kneeR=0,ankleL=40,ankleR=40),
                    P(lean=86,shL=-165,shR=-185,elL=0,elR=0,hipL=-4,hipR=12,kneeL=0,kneeR=0,ankleL=40,ankleR=40)]),
+ 'reverse-plank': (LOW,[P(lean=0,shL=28,shR=28,elL=0,elR=0,hipL=-90,kneeL=0,hipR=-90,kneeR=0,ankleL=20,ankleR=20),
+                        P(lean=-72,shL=72,shR=72,elL=0,elR=0,ankleL=30,ankleR=30)]),
 }
