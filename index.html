@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='2.9.0';
+var BUILD='2.9.1';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1220,6 +1220,11 @@ function linePreview(box, stream, key) {
   box.style.position = 'relative'; box.innerHTML = ''; box.appendChild(v); box.appendChild(c); v.play().catch(function () {});
   var lx = 0.5; try { lx = Number(localStorage.getItem(key)) || 0.5; } catch (e) {}
   function dir() { var m = 'auto'; try { m = localStorage.getItem('f2ct-lmode') || 'auto'; } catch (e) {} if (m !== 'auto') return m; if (window.innerWidth > window.innerHeight) return 'v'; var g = TILT; return g && Math.abs(g.x) > Math.abs(g.y) * 1.3 && Math.abs(g.x) > 5 ? 'h' : 'v'; }
+  var db = document.createElement('button'); db.className = 'btn alt sm wide'; db.style.marginTop = '6px'; box.parentNode.insertBefore(db, box.nextSibling);
+  function mode() { try { return localStorage.getItem('f2ct-lmode') || 'auto'; } catch (e) { return 'auto'; } }
+  function dlbl() { var m = mode(), d = dir(); db.textContent = (m === 'auto' ? '🔄 Auto: ' : '📱 ') + (d === 'h' ? 'phone sideways, line goes across' : 'line goes up and down') + (m === 'auto' ? '' : ' (set by hand)') + ' · tap to change'; }
+  db.onclick = function () { var m = mode(); m = m === 'auto' ? 'v' : m === 'v' ? 'h' : 'auto'; try { localStorage.setItem('f2ct-lmode', m); } catch (e) {} lx = 0.5; try { localStorage.setItem(key, lx); } catch (e) {} dlbl(); };
+  dlbl(); var dt = setInterval(function () { if (!document.body.contains(db)) return clearInterval(dt); if (!document.body.contains(c)) { db.remove(); return clearInterval(dt); } dlbl(); }, 600);
   c.addEventListener('click', function (e) { var r = c.getBoundingClientRect(); lx = Math.min(0.97, Math.max(0.03, dir() === 'h' ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width)); try { localStorage.setItem(key, lx); } catch (er) {} });
   (function loop() {
     if (!document.body.contains(c)) return;
