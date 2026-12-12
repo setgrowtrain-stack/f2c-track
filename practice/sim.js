@@ -886,7 +886,7 @@ function log_(email, action, detail) { try { sheet_('Log').appendRow([new Date()
     var b = document.createElement('div'); b.id = 'pbar';
     b.innerHTML = '<span>TEST MODE · made-up kids</span><span><button id="preset">Reset test</button> <button id="pback">Real app</button></span>';
     document.body.appendChild(b);
-    b.querySelector('#pback').onclick = function () { location.href = '../'; };
+    b.querySelector('#pback').onclick = function () { location.href = location.origin + location.pathname.replace(/practice\/.*$/, ''); };
     var n = 0; b.querySelector('#preset').onclick = function () { if (++n === 2) F2C_PRACTICE.reset(); else { this.textContent = 'Tap again to wipe'; var me = this; setTimeout(function () { n = 0; me.textContent = 'Reset test'; }, 3000); } };
     if (!localStorage.getItem('f2ct-token')) {
       var w = document.createElement('div'); w.id = 'pwho';
