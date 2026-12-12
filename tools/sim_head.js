@@ -128,7 +128,7 @@
   function applyMsg(n, m, live) {
     if (!m) return false;
     if (m.k === 'reset') { if (SYNC.st.epoch !== n.id) { wipe(n.id); if (live) { RAW.del.call(localStorage, 'p:f2ct-token'); location.reload(); } } return false; }
-    if (m.k === 'call' && m.id && !SYNC.st.applied[m.id] && m.det) { SYNC.st.applied[m.id] = 1; syncSave(); try { exec(m.body, m.det, true); } catch (e) {} return true; }
+    if (m.k === 'call' && m.id && !SYNC.st.applied[m.id] && m.det) { SYNC.st.applied[m.id] = 1; syncSave(); SYNC.got = (SYNC.got || 0) + 1; try { exec(m.body, m.det, true); } catch (e) {} syncShow(); return true; }
     return false;
   }
   var realFetch = window.fetch.bind(window);
@@ -143,8 +143,15 @@
         for (var i = last + 1; i < ns.length; i++) applyMsg(ns[i], ms[i], false);
         SYNC.lastId = ns.length ? ns[ns.length - 1].id : '';
       });
-    }).catch(function () {}).then(function () { clearTimeout(to); fin(); });
+      SYNC.ok = true;
+    }).catch(function () { SYNC.ok = false; }).then(function () { clearTimeout(to); fin(); });
   });
+  function syncShow() {
+    var x = document.getElementById('psync'); if (!x) return;
+    var on = SYNC.es && SYNC.es.readyState === 1;
+    x.textContent = on ? '· shared ✓' + (SYNC.got ? ' ' + SYNC.got : '') : SYNC.ok === false ? '· not shared (no signal)' : '· connecting…';
+  }
+  setInterval(syncShow, 2000);
   function live() {
     if (SYNC.es) return;
     try {
@@ -182,7 +189,7 @@
       '#pwho button{width:240px;padding:16px;font:700 18px system-ui;border-radius:12px;border:0;background:#f97316;color:#111}';
     document.head.appendChild(s);
     var b = document.createElement('div'); b.id = 'pbar';
-    b.innerHTML = '<span>TEST MODE · made-up kids</span><span><button id="preset">Reset test</button> <button id="pback">Real app</button></span>';
+    b.innerHTML = '<span>TEST MODE <span id="psync">· connecting…</span></span><span><button id="preset">Reset test</button> <button id="pback">Real app</button></span>';
     document.body.appendChild(b);
     b.querySelector('#pback').onclick = function () { location.href = location.origin + location.pathname.replace(/practice\/.*$/, ''); };
     var n = 0; b.querySelector('#preset').onclick = function () { if (++n === 2) F2C_PRACTICE.reset(); else { this.textContent = 'Tap again to wipe'; var me = this; setTimeout(function () { n = 0; me.textContent = 'Reset test'; }, 3000); } };
