@@ -80,7 +80,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://practice.f2c/api';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='2.2.0';
+var BUILD='2.3.0';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -554,7 +554,7 @@ function openWorkout(id, email) {
   w.items.forEach(function (it, i) {
     var r = rs[i] || {}, vals = String(r.values || '').split(',');
     h += '<div class="card" data-item="' + i + '"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(it.name) + '</b><span class="muted small">' + esc(it.reps + (it.reps > 1 ? ' reps' : ' rep')) + '</span></div>' +
-      (it.target || it.rest ? '<div class="muted small">' + (itemPct(it) ? itemPct(it) + '% effort · ' : '') + (tgtText(it) ? 'Target ' + esc(tgtText(it)) : '') + (tgtText(it) && it.rest ? ' · ' : '') + (it.rest ? 'Rest ' + esc(it.rest) : '') + '</div>' : '') +
+      (it.target || it.rest ? '<div class="muted small">' + (itemPct(it) ? itemPct(it) + '% effort · ' : '') + (tgtText(it) ? 'Target ' + esc(tgtText(it)) : '') + (tgtText(it) && it.rest ? ' · ' : '') + (it.rest ? 'Rest ' + esc(it.rest) : '') + '</div>' : '') + movesHtml(it) +
       '<div class="reps">' + Array.apply(null, Array(it.reps)).map(function (_, k) { return '<input ' + (canLog ? '' : 'disabled ') + 'placeholder="#' + (k + 1) + '" value="' + esc(pad2(vals[k])) + '" data-k="' + k + '" inputmode="decimal">'; }).join('') + '</div>' +
       '<label class="chk"><input type="checkbox" ' + (canLog ? '' : 'disabled ') + (r.done ? 'checked' : '') + ' data-done> Done</label>' +
       '<input ' + (canLog ? '' : 'disabled ') + 'placeholder="Note (how it felt, anything off)" value="' + esc(r.note || '') + '" data-note></div>';
@@ -818,7 +818,7 @@ function dayMode(ws, withWarmup, resume, jump) {
     el.innerHTML = head(w.title) + '<div id="wuo"></div>' +
       '<div class="nm" style="font-size:22px;margin:4px 0 2px">' + esc(shortName(it.name)) + '</div>' +
       '<div style="font-weight:800;color:var(--blue2)">' + it.reps + (isBand(it) ? (it.reps > 1 ? ' sets' : ' set') : (it.reps > 1 ? ' reps' : ' rep')) + (itemPct(it) ? ' <span style="color:var(--yellow)">· ' + itemPct(it) + '% effort</span>' : '') + (it.rest ? ' <span class="muted" style="font-weight:400">· rest ' + esc(it.rest) + '</span>' : '') + '</div>' +
-      (tgtText(it) ? '<div class="muted small" style="margin-top:2px">' + esc(tgtText(it)) + '</div>' : '') +
+      (tgtText(it) ? '<div class="muted small" style="margin-top:2px">' + esc(tgtText(it)) + '</div>' : '') + movesHtml(it) +
       '<button class="btn alt sm" id="rst" style="margin:8px 0">Start rest ' + clock(sec * 1000) + '</button>' +
       (isBand(it) ? '' : heatBar(it.name, drillEvent(it) ? '' : w.id + '|' + i)) + allDoneBtn() + '<div style="text-align:right;margin:-2px 0 4px"><a href="#" class="small" id="takeout">Tired or hurt? Take someone out</a></div>' +
       chosen(w, i).map(function (a) {
@@ -1020,7 +1020,7 @@ function itemSheet(w, i, showAll) {
   var here = {}; D.attendance.forEach(function (a) { if (a.date === w.date && a.present) here[a.athlete] = 1; });
   var anyHere = Object.keys(here).length > 0, list = anyHere && !showAll ? inGroup.filter(function (a) { return here[a.email]; }) : inGroup;
   var rs = {}; resultsForItem(w.id, i).forEach(function (r) { rs[r.athlete] = r; });
-  var h = '<div class="muted small">' + (itemPct(it) ? '<b style="color:var(--yellow)">' + itemPct(it) + '% effort</b> · ' : '') + (tgtText(it) ? 'Target ' + esc(tgtText(it)) : '') + (it.rest ? (tgtText(it) ? ' · ' : '') + 'Rest ' + esc(it.rest) : '') + '</div>' +
+  var h = '<div class="muted small">' + (itemPct(it) ? '<b style="color:var(--yellow)">' + itemPct(it) + '% effort</b> · ' : '') + (tgtText(it) ? 'Target ' + esc(tgtText(it)) : '') + (it.rest ? (tgtText(it) ? ' · ' : '') + 'Rest ' + esc(it.rest) : '') + '</div>' + movesHtml(it) +
     '<div class="muted small" style="margin:4px 0 8px">' + (anyHere ? (showAll ? 'Everyone in the group' : list.length + ' here today') + ' · <a href="#" id="tg">' + (showAll ? 'Only who\'s here' : 'Show everyone') + '</a>' : 'Attendance isn\'t taken yet, so everyone is listed.') + '</div>' +
     (isBand(it) ? '' : heatBar(it.name, drillEvent(it) ? '' : w.id + '|' + i)) + allDoneBtn() +
     list.map(function (a) {
@@ -1894,6 +1894,32 @@ function videoHtml(url) {
   return '<a class="btn alt wide" href="' + esc(url) + '" target="_blank" rel="noopener">Watch the demo</a>';
 }
 /* Stop-action pictures of the warmup drills (drawn for this app, side view), flipped every 0.7 s. */
+/* Pictures for core moves and stretches named inside a workout part's text, like "1) Front plank ... 2) Side plank". */
+var MOVEPIC = [[/front plank|^\s*plank/i, 'plank', 1, 'Front plank'], [/side plank/i, 'side-plank', 1, 'Side plank'], [/dead bug/i, 'dead-bug', 2, 'Dead bug'],
+  [/glute bridge/i, 'glute-bridge', 2, 'Glute bridge'], [/bird dog/i, 'bird-dog', 2, 'Bird dog'], [/figure 4|figure four/i, 'figure-4', 1, 'Figure 4 stretch'],
+  [/hamstring/i, 'lying-hamstring', 1, 'Lying hamstring stretch'], [/quad/i, 'standing-quad', 1, 'Standing quad stretch'], [/hip flexor/i, 'hip-flexor', 1, 'Hip flexor stretch'], [/calf/i, 'calf', 1, 'Calf stretch']];
+function movesOf(it) {
+  var t = tgtText(it); if (!/\d\)/.test(t)) return [];
+  var seen = {}, out = [];
+  t.split(/\s*\d\)\s*/).slice(1).forEach(function (seg) {
+    for (var i = 0; i < MOVEPIC.length; i++) if (MOVEPIC[i][0].test(seg)) { var m = MOVEPIC[i]; if (!seen[m[1]]) { seen[m[1]] = 1; out.push({ pic: m[1], n: m[2], title: m[3], text: seg.replace(/\.\s*$/, '') }); } break; }
+  });
+  return out;
+}
+function movesHtml(it) {
+  var ms = movesOf(it); if (!ms.length) return '';
+  return '<div style="display:flex;gap:8px;overflow-x:auto;padding:6px 0 4px">' + ms.map(function (m, j) {
+    return '<button class="mvb" data-mv="' + j + '" data-mt="' + esc(JSON.stringify(m)) + '" style="flex:0 0 auto;width:96px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px;color:var(--text)">' +
+      '<div style="height:60px;display:flex;align-items:center;justify-content:center"><img src="drills/' + m.pic + '-0.webp" alt="" style="max-width:100%;max-height:60px"></div><div style="font-size:11px;line-height:1.2;margin-top:2px">' + esc(m.title) + '</div></button>';
+  }).join('') + '</div>';
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('.mvb'); if (!b) return;
+  var m = JSON.parse(b.dataset.mt), imgs = '';
+  for (var i = 0; i < m.n; i++) imgs += '<img src="drills/' + m.pic + '-' + i + '.webp" alt="" style="position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;opacity:' + (i ? 0 : 1) + '">';
+  openSheet(m.title, '<div class="dpic" data-n="' + m.n + '" style="position:relative;height:min(34vh,260px);margin:8px 0;background:radial-gradient(circle at 50% 60%,rgba(92,207,233,.12),transparent 70%);border-radius:14px">' + imgs + '</div><p style="font-size:16px">' + esc(m.text) + '</p>');
+  animPics();
+});
 var DRILLPIC = {"Knee hugs": ["knee-hugs", 2], "Toy soldiers": ["toy-soldiers", 2], "Arm swings": ["arm-swings", 4], "Leg swings": ["leg-swings", 2], "Toe walks": ["toe-walks", 2], "Heel walks": ["heel-walks", 2], "Whole foot walk": ["whole-foot-walk", 2], "A stomps": ["a-stomps", 2], "A skips": ["a-skips", 2], "B skips": ["b-skips", 3], "High knees": ["high-knees", 2], "Butt kicks": ["butt-kicks", 2], "A switches": ["a-switches", 2], "Straight legs": ["straight-legs", 2], "High skips": ["high-skips", 2], "Pogos (forward and back)": ["pogos", 2], "Bounds": ["bounds", 2], "800 m jog": ["jog", 2]};
 function drillPic(name) {
   var d = DRILLPIC[name] || (/800|jog/i.test(name) ? DRILLPIC['800 m jog'] : null); if (!d) return '';
