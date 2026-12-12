@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='3.0.6';
+var BUILD='3.0.7';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1362,6 +1362,7 @@ function timeTrial(opts) {
     var hereM = hereToday(), all = athletes(), ath = hereM && !setup.showAll ? all.filter(function (a) { return hereM[a.email]; }) : all, evs = ['60m', '100m', '200m', '400m', '800m'];
     if (opts.ev && evs.indexOf(opts.ev) < 0) evs.push(opts.ev);
     if (WK && TT && TT.reps && !TT.queue.length && TT.rep >= TT.reps && !setup.again) return finished();
+    if (opts.emails && hereM && !setup.showAll) opts.emails = opts.emails.filter(function (e) { return hereM[e]; });   // only kids marked here
     if (opts.emails) ath = opts.emails.map(person).filter(Boolean).concat(ath.filter(function (a) { return opts.emails.indexOf(a.email) < 0; }));
     el.innerHTML = '<div class="top"><a href="#" id="x">‹ Back</a><b style="color:var(--text)">' + (WK ? esc(shortName(WK.it.name)).toUpperCase() : opts.emails ? 'FILM A HEAT' : 'TIME TRIALS') + '</b><span style="width:52px"></span></div>' +
       '<div style="position:sticky;top:-1px;z-index:2;background:var(--bg);padding:2px 0 8px;display:flex;gap:8px">' +
@@ -1668,6 +1669,7 @@ function timeTrial(opts) {
   function heat() {
     vgoStop(); clearInterval(tick); go = 0; marks = blank();
     if (WK && !TT.queue.length && TT.rep < TT.reps) { TT.rep++; TT.queue = TT.order.slice(); TT.done = []; ttSave(); }
+    var hereH = hereToday(); if (hereH && TT && TT.queue) { var before = TT.queue.length; TT.queue = TT.queue.filter(function (e) { return hereH[e]; }); if (TT.order) TT.order = TT.order.filter(function (e) { return hereH[e]; }); if (TT.queue.length !== before) ttSave(); }
     var R = LNK.role || 'both', LINKED = R === 'start' || R === 'split', FIN = LINKED && LNK.fin && (LNK.fin.wk || '') === (WK ? WK.w.id + '|' + WK.k : '') ? LNK.fin : null;
     if (FIN && FIN.ln && FIN.ln.length) { if (FIN.ln.length !== per() && Date.now() - (heat.perAt || 0) > 5000) setPer(FIN.ln.length); lanes = idx().map(function (i) { var c = FIN.ln[i]; var p = c ? D.people.filter(function (a) { return lnkCode(a.email) === c; })[0] : null; return p ? p.email : null; }); }
     else if (heat.keep) { lanes = idx().map(function (i) { return heat.keep[i] || null; }); }
