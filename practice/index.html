@@ -80,7 +80,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://practice.f2c/api';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='2.3.0';
+var BUILD='2.3.1';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1895,14 +1895,16 @@ function videoHtml(url) {
 }
 /* Stop-action pictures of the warmup drills (drawn for this app, side view), flipped every 0.7 s. */
 /* Pictures for core moves and stretches named inside a workout part's text, like "1) Front plank ... 2) Side plank". */
-var MOVEPIC = [[/front plank|^\s*plank/i, 'plank', 1, 'Front plank'], [/side plank/i, 'side-plank', 1, 'Side plank'], [/dead bug/i, 'dead-bug', 2, 'Dead bug'],
-  [/glute bridge/i, 'glute-bridge', 2, 'Glute bridge'], [/bird dog/i, 'bird-dog', 2, 'Bird dog'], [/figure 4|figure four/i, 'figure-4', 1, 'Figure 4 stretch'],
-  [/hamstring/i, 'lying-hamstring', 1, 'Lying hamstring stretch'], [/quad/i, 'standing-quad', 1, 'Standing quad stretch'], [/hip flexor/i, 'hip-flexor', 1, 'Hip flexor stretch'], [/calf/i, 'calf', 1, 'Calf stretch']];
+// 5th item: real photos (two frames) from the public domain Free Exercise DB, same as the main Fit 2 Compete app
+var MOVEPIC = [[/front plank|^\s*plank/i, 'plank', 1, 'Front plank', 'Plank'], [/side plank/i, 'side-plank', 1, 'Side plank', 'Side_Bridge'], [/dead bug/i, 'dead-bug', 2, 'Dead bug', 'Dead_Bug'],
+  [/glute bridge/i, 'glute-bridge', 2, 'Glute bridge', 'Butt_Lift_Bridge'], [/bird dog/i, 'bird-dog', 2, 'Bird dog'], [/figure 4|figure four/i, 'figure-4', 1, 'Figure 4 stretch'],
+  [/hamstring/i, 'lying-hamstring', 1, 'Lying hamstring stretch', 'Leg-Up_Hamstring_Stretch'], [/quad/i, 'standing-quad', 1, 'Standing quad stretch'], [/hip flexor/i, 'hip-flexor', 1, 'Hip flexor stretch', 'Kneeling_Hip_Flexor'], [/calf/i, 'calf', 1, 'Calf stretch', 'Calf_Stretch_Hands_Against_Wall']];
+function mvSrc(m, i) { return m.ph ? 'drills/photo/' + m.ph + '-' + i + '.jpg' : 'drills/' + m.pic + '-' + i + '.webp'; }
 function movesOf(it) {
   var t = tgtText(it); if (!/\d\)/.test(t)) return [];
   var seen = {}, out = [];
   t.split(/\s*\d\)\s*/).slice(1).forEach(function (seg) {
-    for (var i = 0; i < MOVEPIC.length; i++) if (MOVEPIC[i][0].test(seg)) { var m = MOVEPIC[i]; if (!seen[m[1]]) { seen[m[1]] = 1; out.push({ pic: m[1], n: m[2], title: m[3], text: seg.replace(/\.\s*$/, '') }); } break; }
+    for (var i = 0; i < MOVEPIC.length; i++) if (MOVEPIC[i][0].test(seg)) { var m = MOVEPIC[i]; if (!seen[m[1]]) { seen[m[1]] = 1; out.push({ pic: m[1], n: m[4] ? 2 : m[2], ph: m[4] || '', title: m[3], text: seg.replace(/\.\s*$/, '') }); } break; }
   });
   return out;
 }
@@ -1910,13 +1912,13 @@ function movesHtml(it) {
   var ms = movesOf(it); if (!ms.length) return '';
   return '<div style="display:flex;gap:8px;overflow-x:auto;padding:6px 0 4px">' + ms.map(function (m, j) {
     return '<button class="mvb" data-mv="' + j + '" data-mt="' + esc(JSON.stringify(m)) + '" style="flex:0 0 auto;width:96px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px;color:var(--text)">' +
-      '<div style="height:60px;display:flex;align-items:center;justify-content:center"><img src="drills/' + m.pic + '-0.webp" alt="" style="max-width:100%;max-height:60px"></div><div style="font-size:11px;line-height:1.2;margin-top:2px">' + esc(m.title) + '</div></button>';
+      '<div style="height:60px;display:flex;align-items:center;justify-content:center"><img src="' + mvSrc(m, m.n - 1) + '" alt="" style="max-width:100%;max-height:60px;border-radius:6px"></div><div style="font-size:11px;line-height:1.2;margin-top:2px">' + esc(m.title) + '</div></button>';
   }).join('') + '</div>';
 }
 document.addEventListener('click', function (e) {
   var b = e.target.closest && e.target.closest('.mvb'); if (!b) return;
   var m = JSON.parse(b.dataset.mt), imgs = '';
-  for (var i = 0; i < m.n; i++) imgs += '<img src="drills/' + m.pic + '-' + i + '.webp" alt="" style="position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;opacity:' + (i ? 0 : 1) + '">';
+  for (var i = 0; i < m.n; i++) imgs += '<img src="' + mvSrc(m, i) + '" alt="" style="position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;border-radius:10px;opacity:' + (i ? 0 : 1) + '">';
   openSheet(m.title, '<div class="dpic" data-n="' + m.n + '" style="position:relative;height:min(34vh,260px);margin:8px 0;background:radial-gradient(circle at 50% 60%,rgba(92,207,233,.12),transparent 70%);border-radius:14px">' + imgs + '</div><p style="font-size:16px">' + esc(m.text) + '</p>');
   animPics();
 });
