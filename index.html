@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='2.6.0';
+var BUILD='2.6.2';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -783,7 +783,7 @@ function dayMode(ws, withWarmup, resume, jump) {
     var c = $('[data-wj="' + k + '"]', el), box = $('#wus', el); if (c && box) box.scrollLeft = c.offsetLeft - box.clientWidth / 2 + c.offsetWidth / 2;
   }
   function demoBtn(m) {
-    return m.video ? '<div style="margin-top:10px"><button class="btn alt sm" id="vid">▶ Watch the team demo</button></div>' : DRILLPIC[m.name] ? '' : '<div class="muted small" style="margin-top:10px">Team demo video coming. A coach can add it in the warmup editor.</div>';
+    return m.video ? '<div style="margin-top:10px"><button class="btn alt sm" id="vid">▶ Watch the team demo</button></div>' : (DRILLPIC[m.name] || WUPHOTO[m.name]) ? '' : '<div class="muted small" style="margin-top:10px">Team demo video coming. A coach can add it in the warmup editor.</div>';
   }
   function shareWu(m) {
     var idx = []; steps.forEach(function (s, i) { if (s.wu) idx.push(i); }); wuShare(m.name, idx.indexOf(k) + 1, idx.length);
@@ -1897,8 +1897,8 @@ function videoHtml(url) {
 /* Pictures for core moves and stretches named inside a workout part's text, like "1) Front plank ... 2) Side plank". */
 // 5th item: real photos (two frames) from the public domain Free Exercise DB, same as the main Fit 2 Compete app
 var MOVEPIC = [[/front plank|^\s*plank/i, 'plank', 1, 'Plank', 'Plank'], [/side plank/i, 'side-plank', 1, 'Side plank', 'Side_Bridge'], [/dead bug/i, 'dead-bug', 2, 'Dead bug', 'Dead_Bug'], [/superman/i, 'superman', 2, 'Superman', 'Superman'], [/scissor/i, 'scissor', 2, 'Scissor kicks', 'Scissor_Kick'], [/swimmer/i, 'swimmers', 2, 'Swimmers'], [/reverse plank/i, 'reverse-plank', 2, 'Reverse plank'], [/mountain climb/i, 'mountain-climbers', 2, 'Mountain climbers', 'Mountain_Climbers'],
-  [/glute bridge/i, 'glute-bridge', 2, 'Glute bridge', 'Butt_Lift_Bridge'], [/bird dog/i, 'bird-dog', 2, 'Bird dog'], [/figure 4|figure four/i, 'figure-4', 1, 'Figure 4 stretch'],
-  [/hamstring/i, 'lying-hamstring', 1, 'Lying hamstring stretch', 'Leg-Up_Hamstring_Stretch'], [/quad/i, 'standing-quad', 1, 'Standing quad stretch'], [/hip flexor/i, 'hip-flexor', 1, 'Hip flexor stretch', 'Kneeling_Hip_Flexor'], [/calf/i, 'calf', 1, 'Calf stretch', 'Calf_Stretch_Hands_Against_Wall']];
+  [/glute bridge/i, 'glute-bridge', 2, 'Glute bridge', 'Butt_Lift_Bridge'], [/bird dog/i, 'bird-dog', 2, 'Bird dog'], [/figure 4|figure four/i, 'figure-4', 1, 'Figure 4 stretch', 'Ankle_On_The_Knee'],
+  [/hamstring/i, 'lying-hamstring', 1, 'Lying hamstring stretch', '90_90_Hamstring'], [/quad/i, 'standing-quad', 1, 'Standing quad stretch'], [/hip flexor/i, 'hip-flexor', 1, 'Hip flexor stretch', 'Kneeling_Hip_Flexor'], [/calf/i, 'calf', 1, 'Calf stretch', 'Calf_Stretch_Hands_Against_Wall']];
 function mvSrc(m, i) { return m.ph ? 'drills/photo/' + m.ph + '-' + i + '.jpg' : 'drills/' + m.pic + '-' + i + '.webp'; }
 function movesOf(it) {
   var t = tgtText(it); if (!/\d\)/.test(t)) return [];
@@ -2180,7 +2180,13 @@ function gameEditor(g) {
 }
 
 var DRILLPIC = {"Knee hugs": ["knee-hugs", 2], "Toy soldiers": ["toy-soldiers", 2], "Arm swings": ["arm-swings", 4], "Leg swings": ["leg-swings", 2], "Toe walks": ["toe-walks", 2], "Heel walks": ["heel-walks", 2], "Whole foot walk": ["whole-foot-walk", 2], "A stomps": ["a-stomps", 2], "A skips": ["a-skips", 2], "B skips": ["b-skips", 3], "High knees": ["high-knees", 2], "Butt kicks": ["butt-kicks", 2], "A switches": ["a-switches", 2], "Straight legs": ["straight-legs", 2], "High skips": ["high-skips", 2], "Pogos (forward and back)": ["pogos", 2], "Bounds": ["bounds", 2], "800 m jog": ["jog", 2]};
+/* Real photos from the Free Exercise DB (same library as the main Fit 2 Compete app) for warmup moves it has. These win over the 3D figures. */
+var WUPHOTO = { 'Arm swings': ['Arm_Circles-0', 'Arm_Circles-1'], 'Leg swings': ['Front_Leg_Raises-0', 'Front_Leg_Raises-1', 'Side_Leg_Raises-0', 'Side_Leg_Raises-1'],
+  'Walking hurdle stretch': ['Standing_Hip_Circles-0', 'Standing_Hip_Circles-1'], 'Trunk twists': ['Torso_Rotation-0', 'Torso_Rotation-1'],
+  'Hurdle stretch': ['Seated_Floor_Hamstring_Stretch-0'], 'Forward/back/side hurdle stretch': ['Seated_Floor_Hamstring_Stretch-0'] };
 function drillPic(name) {
+  var ph = WUPHOTO[name];
+  if (ph) return '<div class="dpic" data-n="' + ph.length + '" style="position:relative;height:min(34vh,260px);margin:8px 0;border-radius:14px;overflow:hidden;background:#fff">' + ph.map(function (f, i) { return '<img src="drills/photo/' + f + '.jpg" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:' + (i ? 0 : 1) + '">'; }).join('') + '</div>';
   var d = DRILLPIC[name] || (/800|jog/i.test(name) ? DRILLPIC['800 m jog'] : null); if (!d) return '';
   var imgs = ''; for (var i = 0; i < d[1]; i++) imgs += '<img src="drills/' + d[0] + '-' + i + '.webp" alt="" style="position:absolute;inset:0;margin:auto;height:100%;opacity:' + (i ? 0 : 1) + '">';
   return '<div class="dpic" data-n="' + d[1] + '" style="position:relative;height:min(34vh,260px);margin:8px 0;background:radial-gradient(circle at 50% 60%,rgba(92,207,233,.12),transparent 70%);border-radius:14px">' + imgs + '</div>';
@@ -2195,7 +2201,7 @@ function animPics() {
 }
 function moveSheet(order) {
   var m = D.warmups.filter(function (w) { return w.order === order; })[0]; if (!m) return;
-  openSheet(m.name, drillPic(m.name) + '<div class="dose" style="color:var(--blue2);font-weight:700;font-size:18px">' + esc(m.dose) + '</div><p style="font-size:16px">' + esc(m.cues) + '</p>' + (m.video || !DRILLPIC[m.name] ? videoHtml(m.video) : '')); animPics();
+  openSheet(m.name, drillPic(m.name) + '<div class="dose" style="color:var(--blue2);font-weight:700;font-size:18px">' + esc(m.dose) + '</div><p style="font-size:16px">' + esc(m.cues) + '</p>' + (m.video || !(DRILLPIC[m.name] || WUPHOTO[m.name]) ? videoHtml(m.video) : '')); animPics();
 }
 function warmupMode(where, resume, jump) {
   var list = D.warmups.slice(), i = 0, started = Date.now(), done = {};
