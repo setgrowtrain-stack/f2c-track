@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='3.0.1';
+var BUILD='3.0.2';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1621,16 +1621,28 @@ function timeTrial(opts) {
     function vgoGo() { vgoStart(function (at) { sendGo(Date.now() - (performance.now() - at), true); setTimeout(function () { if (vgoPref() && $('#vgo', el)) vgoGo(); }, 1500); }, function (m) { if (vh) vh.textContent = m; }); }
     vb.textContent = vgoBtnLabel(vgoPref()); if (vgoPref()) vgoGo();
     vb.onclick = function () { var on = !vgoPref(); vgoSetPref(on); vb.textContent = vgoBtnLabel(on); if (on) vgoGo(); else { vgoStop(); vh.textContent = ''; } };
-    $('#sgo', el).onclick = function () { sendGo(Date.now()); };
+    var stAt = 0, stT = null, stTok = Math.random(); starter.tok = stTok;
+    function stClock() { var b = $('#sgo', el); if (!b || !stAt) return; b.textContent = 'STOP ' + fmtT((Date.now() - stAt) / 1000); }
+    function stStopped(fromOther) {
+      if (!stAt) return; var secs = (Date.now() - stAt) / 1000; stAt = 0; clearInterval(stT);
+      var b = $('#sgo', el); if (b) { b.textContent = 'GO'; b.classList.remove('red'); }
+      $('#sst', el).innerHTML = '<b>Stopped at ' + fmtT(secs) + '</b>' + (fromOther ? ' by the finish phone.' : '.') + ' Back to the lanes for the next heat…';
+      setTimeout(function () { if (starter.tok === stTok && document.body.contains(el) && $('#sgo', el) && !stAt) { vgoStop(); clearInterval(tick); if (TT && TT.queue) heat(); } }, 2500);
+    }
+    lnkListen('stop', function () { if (starter.tok === stTok) stStopped(true); });
+    $('#sgo', el).onclick = function () {
+      if (stAt) { lnkSend({ k: 'stop', id: 's' + Date.now().toString(36) + LNK.me, at: Date.now() }); stStopped(false); return; }
+      sendGo(Date.now());
+    };
     function sendGo(t, voice) {
       var id = 'g' + t.toString(36) + LNK.me, f = LNK.fin;
       if (!voice && (!f || !f.armed) && Date.now() - sure > 4000) { sure = Date.now(); $('#sst', el).innerHTML = '<b style="color:var(--red)">⚠ The finish camera isn\'t on. Tap GO again within 4 seconds to send anyway.</b>'; return; }
-      sure = 0;
+      sure = 0; stAt = t; clearInterval(stT); stT = setInterval(stClock, 50); var gb = $('#sgo', el); if (gb) gb.classList.add('red');
       lnkSend({ k: 'go', id: id, t: t, ev: f && f.ev, heat: f && f.heat }); setTimeout(function () { lnkSend({ k: 'go', id: id, t: t, ev: f && f.ev, heat: f && f.heat }); }, 400);
       try { navigator.vibrate && navigator.vibrate(120); } catch (e) {}
       $('#sst', el).innerHTML = '<b style="color:var(--green)">GO sent' + (voice ? ' from your voice' : '') + '</b>' + (voice && (!f || !f.armed) ? ' <b style="color:var(--yellow)">(finish camera wasn\'t on)</b>' : '') + ' for ' + (f ? esc(f.ev) + ' heat ' + f.heat : 'the finish camera') + ' at ' + new Date(t).toLocaleTimeString();
     };
-    $('#srec', el).onclick = function () { lnkSend({ k: 'recall', id: 'r' + Date.now().toString(36) + LNK.me }); $('#sst', el).innerHTML = '<b style="color:var(--yellow)">Recall sent.</b> The finish camera resets for a restart.'; };
+    $('#srec', el).onclick = function () { stAt = 0; clearInterval(stT); var rb = $('#sgo', el); if (rb) { rb.textContent = 'GO'; rb.classList.remove('red'); } lnkSend({ k: 'recall', id: 'r' + Date.now().toString(36) + LNK.me }); $('#sst', el).innerHTML = '<b style="color:var(--yellow)">Recall sent.</b> The finish camera resets for a restart.'; };
   }
   function nextThree() {   // rested athletes first, in running order; resting ones only if nobody else is left
     var q = TT.queue.map(function (e, i) { return { e: e, i: i, n: ttNeeds(e, TT.ev) }; });
@@ -1849,8 +1861,11 @@ function timeTrial(opts) {
       vb.onclick = function () { var on = !vgoPref(); vgoSetPref(on); vb.textContent = vgoBtnLabel(on); if (on) vgoGo(); else { vgoStop(); if (vh) vh.textContent = ''; } };
     }
     $('#ab', el).onclick = function (e) { e.preventDefault(); vgoStop(); if (LNK.role === 'both') lnkSend({ k: 'recall', id: 'r' + Date.now().toString(36) + LNK.me }); stopRec(function () { chunks = []; heat(); }); };
+    var runTok = Math.random(), remoteStop = false; run.tok = runTok;
+    lnkListen('stop', function (m) { if (run.tok !== runTok || !go || !document.body.contains(el) || !$('#stop', el)) return; remoteStop = true; toast('Stopped from the other phone.', 1500); $('#stop', el).onclick(); });
     $('#stop', el).onclick = function () {
       if (!go && LNK.role !== 'finish') { goNow(); return; }
+      if (go && !remoteStop) lnkSend({ k: 'stop', id: 's' + Date.now().toString(36) + LNK.me, at: Date.now() });
       vgoStop(); var end = go ? (performance.now() - go) / 1000 : 0; stopRec(function (blob) { review(started, blob, end); }); };
   }
   function stopRec(cb) {
