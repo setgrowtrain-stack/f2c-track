@@ -80,7 +80,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://practice.f2c/api';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='2.5.0';
+var BUILD='2.6.0';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -378,7 +378,8 @@ function rToday() {
       '<div class="pirow" id="rdyList"><span class="ic">🩺</span><div class="tx"><div class="t">Daily check</div><div class="s">' + checked + ' of ' + ath.length + ' checked in' + (pains.length ? ' · ' + pains.length + ' pain flag' + (pains.length > 1 ? 's' : '') : '') + '</div></div>' + (pains.length ? '<span class="dot r"></span>' : '') + '<span class="chev">›</span></div>' +
       '<div class="pirow" id="ttBtn"><span class="ic">⏱</span><div class="tx"><div class="t">Time trials</div><div class="s">Everyone\'s last and best times, then lanes, Go and video</div></div><span class="chev">›</span></div>' +
       '<div class="pirow" id="newUpd"><span class="ic">📣</span><div class="tx"><div class="t">Post an update</div><div class="s">Athletes and parents see it in the app</div></div><span class="chev">›</span></div>' +
-      '<div class="pirow" id="shareApp"><span class="ic">📲</span><div class="tx"><div class="t">Share the app</div><div class="s">QR code for new athletes and parents to scan</div></div><span class="chev">›</span></div>' + '</div>';
+      '<div class="pirow" id="shareApp"><span class="ic">📲</span><div class="tx"><div class="t">Share the app</div><div class="s">QR code for new athletes and parents to scan</div></div><span class="chev">›</span></div>' +
+      (/\/practice\//.test(location.pathname) ? '' : '<div class="pirow" id="testMode"><span class="ic">🧪</span><div class="tx"><div class="t">Test mode</div><div class="s">Try today\'s workout on made-up kids. Nothing touches the real team</div></div><span class="chev">›</span></div>') + '</div>';
     var tw = D.workouts.filter(function (w) { return w.date === t; });
     h += '<h2>Today\'s plan</h2>' + (tw.length ? dayOverview(tw) + '<button class="btn wide" id="goW" style="margin-top:6px">Open Workouts to start ›</button>' : '<div class="card muted">Nothing posted for today. <a href="#" id="newW">Write one</a></div>');
     var noConsent = ath.filter(function (a) { return !a.parentConsent; });
@@ -2077,6 +2078,16 @@ document.addEventListener('click', function (e) {
 
 /* Games tab (coaches) */
 var GSHOW_HIDDEN = false;
+/* Test mode: the practice copy of the app with made-up kids. Today's real workouts and the coaches' games are copied in on the way. */
+function openTestMode() {
+  try {
+    var td = localDay();
+    localStorage.setItem('f2cp-real', JSON.stringify({ d: td, ws: D.workouts.filter(function (w) { return w.date === td; }).sort(wSort(1)).map(function (w) { return { title: w.title, items: w.items, notes: w.notes }; }),
+      games: (D.games || []).map(function (w) { return { id: w.id, date: w.date, title: w.title, items: w.items, notes: w.notes }; }) }));
+  } catch (e) {}
+  location.href = 'practice/';
+}
+document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('#testMode'); if (b && !/\/practice\//.test(location.pathname)) { e.preventDefault(); openTestMode(); } });
 function rGames() {
   var gs = allGames(GSHOW_HIDDEN);
   var h = '<div class="card"><b>🎲 Games</b><div class="muted small" style="margin-top:2px">One game per practice. Tap a game for how to play, teams, and to put it in a workout. Saturdays are Game Day.</div>' +

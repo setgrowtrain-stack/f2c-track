@@ -81,8 +81,16 @@
       [['100m', k[1]], ['200m', k[2]], ['60m', k[3]]].forEach(function (e, j) { t.appendRow(['tp' + i + j, d, a, e[0], e[1].toFixed(2), 'hand', 'Practice trial', 'practice', now]); }); });
   }
   function dailyWorkout() {
-    var w = SS.getSheetByName('Workouts'), d = today();
-    if (w.getDataRange().getValues().some(function (r) { return r[1] === d; })) return;
+    var w = SS.getSheetByName('Workouts'), d = today(), rows = w.getDataRange().getValues(), have = {};
+    rows.forEach(function (r) { have[r[0]] = 1; });
+    /* Test mode opened from the real app: today's real workouts (and the coaches' games) are copied in, so you can run today's plan on made-up kids. */
+    var real = null; try { real = JSON.parse(rget('f2cp-real') || 'null'); } catch (e) {}
+    if (real && real.d === d) {
+      (real.ws || []).forEach(function (x, i) { var id = 'wreal' + i + d.replace(/-/g, ''); if (!have[id]) w.appendRow([id, d, 'All', x.title, JSON.stringify(x.items || []), x.notes || '', 'practice', new Date().toISOString()]); });
+      (real.games || []).forEach(function (x) { if (!have[x.id]) w.appendRow([x.id, x.date, 'Games', x.title, JSON.stringify(x.items || []), x.notes || '', 'practice', new Date().toISOString()]); });
+      if ((real.ws || []).length) return;
+    }
+    if (rows.some(function (r) { return r[1] === d; })) return;
     w.appendRow(['wprac' + d.replace(/-/g, ''), d, 'All', 'Practice 200s', JSON.stringify(ITEMS), 'Practice workout. Made-up kids, so try anything.', 'practice', new Date().toISOString()]);
   }
   if (fresh) seed();
@@ -114,12 +122,13 @@
       '#pwho button{width:240px;padding:16px;font:700 18px system-ui;border-radius:12px;border:0;background:#f97316;color:#111}';
     document.head.appendChild(s);
     var b = document.createElement('div'); b.id = 'pbar';
-    b.innerHTML = '<span>PRACTICE · made-up kids, not the real team</span><button id="preset">Start over</button>';
+    b.innerHTML = '<span>TEST MODE · made-up kids, not the real team</span><span><button id="preset">Reset test</button> <button id="pback">Back to real app</button></span>';
     document.body.appendChild(b);
-    var n = 0; b.querySelector('#preset').onclick = function () { if (++n === 2) F2C_PRACTICE.reset(); else { this.textContent = 'Tap again to wipe'; var me = this; setTimeout(function () { n = 0; me.textContent = 'Start over'; }, 3000); } };
+    b.querySelector('#pback').onclick = function () { location.href = '../'; };
+    var n = 0; b.querySelector('#preset').onclick = function () { if (++n === 2) F2C_PRACTICE.reset(); else { this.textContent = 'Tap again to wipe'; var me = this; setTimeout(function () { n = 0; me.textContent = 'Reset test'; }, 3000); } };
     if (!localStorage.getItem('f2ct-token')) {
       var w = document.createElement('div'); w.id = 'pwho';
-      w.innerHTML = '<div style="font-size:22px;font-weight:800">Practice mode</div><div style="opacity:.85;max-width:320px">Ten made-up kids and a practice workout. Try anything: times, heats, warmups, linking two phones. Nothing reaches the real team.</div>' +
+      w.innerHTML = '<div style="font-size:22px;font-weight:800">Test mode</div><div style="opacity:.85;max-width:320px">Ten made-up kids and today\'s workout. Try anything: times, heats, games, warmups, linking two phones. Nothing reaches the real team. Reset test wipes it and starts fresh.</div>' +
         '<button data-e="nruffin@theruffingroup.com">I\'m Nicholas</button><button data-e="theruffinhome@gmail.com">I\'m Deidra</button>';
       document.body.appendChild(w);
       [].forEach.call(w.querySelectorAll('button'), function (x) { x.onclick = function () { signInAs(x.getAttribute('data-e')); }; });
