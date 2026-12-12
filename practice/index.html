@@ -80,7 +80,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://practice.f2c/api';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='2.4.0';
+var BUILD='2.5.0';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -201,8 +201,9 @@ function shareApp() {
 function signOutLocal() { TOKEN = ''; localStorage.removeItem('f2ct-token'); localStorage.removeItem('f2ct-d'); D = null; }
 /* Speed: the last screen data is kept on the phone, so the app opens instantly and updates itself a moment later. */
 var FRESH = 0;
-function setD(d) { D = d; mergeOutbox(); try { localStorage.setItem('f2ct-d', JSON.stringify({ t: TOKEN.slice(0, 12), d: d })); } catch (e) {} }
-function cachedD() { try { var c = JSON.parse(localStorage.getItem('f2ct-d') || 'null'); return c && c.t === TOKEN.slice(0, 12) ? c.d : null; } catch (e) { return null; } }
+function splitGames(d) { if (!d) return d; var all = (d.workouts || []).concat(d.games || []); d.games = all.filter(function (w) { return w.group === 'Games'; }); d.workouts = all.filter(function (w) { return w.group !== 'Games'; }); return d; }
+function setD(d) { D = splitGames(d); mergeOutbox(); try { localStorage.setItem('f2ct-d', JSON.stringify({ t: TOKEN.slice(0, 12), d: d })); } catch (e) {} }
+function cachedD() { try { var c = JSON.parse(localStorage.getItem('f2ct-d') || 'null'); return c && c.t === TOKEN.slice(0, 12) ? splitGames(c.d) : null; } catch (e) { return null; } }
 function busy() { return !!document.querySelector('#sheet,.wm,input:focus,textarea:focus'); }
 function updDot(on) { var w = $('#who'); if (w) w.classList.toggle('sync', !!on); }
 function showLogin(msg) {
@@ -298,7 +299,7 @@ function doSignOut() { var t = TOKEN; signOutLocal(); if (t) api('signOut', t).c
 
 function tabsFor() {
   var r = D.me.role;
-  if (r === 'coach') return [['today', '🏁', 'Today'], ['workouts', '📋', 'Workouts'], ['warmups', '🔥', 'Warmups'], ['team', '👥', 'Team'], ['updates', '📣', 'Updates']];
+  if (r === 'coach') return [['today', '🏁', 'Today'], ['workouts', '📋', 'Workouts'], ['games', '🎲', 'Games'], ['warmups', '🔥', 'Warmups'], ['team', '👥', 'Team'], ['updates', '📣', 'Updates']];
   if (r === 'parent') return [['today', '🏁', 'Today'], ['progress', '📈', 'Progress'], ['warmups', '🔥', 'Warmups'], ['updates', '📣', 'Updates']];
   return [['today', '🏁', 'Today'], ['workouts', '📋', 'Workouts'], ['warmups', '🔥', 'Warmups'], ['progress', '📈', 'Progress'], ['updates', '📣', 'Updates']];
 }
@@ -320,7 +321,7 @@ function render() {
   var nav = $('#nav'); nav.style.display = 'flex';
   nav.innerHTML = tabs.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (TAB === t[0] ? 'on' : '') + '"><span class="i">' + t[1] + '</span>' + t[2] + (t[0] === 'updates' && unseen ? '<span class="badge">' + unseen + '</span>' : '') + '</button>'; }).join('');
   $$('button', nav).forEach(function (b) { b.onclick = function () { TAB = b.dataset.tab; render(); window.scrollTo(0, 0); }; });
-  ({ today: rToday, workouts: rWorkouts, warmups: rWarmups, team: rTeam, updates: rUpdates, progress: rProgress })[TAB]();
+  ({ today: rToday, workouts: rWorkouts, games: rGames, warmups: rWarmups, team: rTeam, updates: rUpdates, progress: rProgress })[TAB]();
   runBar();
   if (isCoach() && (TAB === 'today' || TAB === 'workouts')) {
     var mn = $('#main') || document.querySelector('main'); if (mn && !$('#wuo', mn)) { var d = document.createElement('div'); d.id = 'wuo'; mn.insertBefore(d, mn.firstChild); }
@@ -1946,8 +1947,229 @@ function relayTeamsSheet() {
     set('Set 1', t.s1) + set('Set 2 (fastest two and slowest two swapped)', t.s2) + '<button class="btn alt wide" id="rtr" style="margin-top:12px">Update after the 60s</button>');
   var b = $('#rtr'); if (b) b.onclick = function () { relayTeamsSheet(); };
 }
-function relayBtn(it) { return /relay/i.test(it && it.name || '') ? '<button class="btn sm" data-relay style="margin:6px 0">👥 Make relay teams</button>' : ''; }
+function relayBtn(it) { return (/relay/i.test(it && it.name || '') ? '<button class="btn sm" data-relay style="margin:6px 0">👥 Make relay teams</button> ' : '') + gamePartBtns(it); }
 document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-relay]'); if (b) { e.preventDefault(); relayTeamsSheet(); } });
+/* ------------------------------------------------------------ Games
+   Built-in games live here. Coaches' own games and edits are Workouts rows with Group "Games" and date 2099-12-31
+   (only coaches load them, and they never show on a day). Notes holds {base, team, hidden, setup, note}.
+   Team types: teams (n teams), size (teams of k), partners, heats (groups of k by speed), none. */
+var GAMES0 = [
+  { id: 'straight-relay', name: 'Straight relay, 40 m', tag: 'Ours', team: { t: 'teams', n: 2 }, reps: 6, rest: '3 min between races. Walk or sit; no jogging',
+    setup: 'Cones 40 m apart. Use today\'s 60 times for the teams.',
+    how: '2 teams of 5, mix ages and speeds. Two lines 40 m apart, 3 kids at one end, 2 at the other. Runner sprints straight across and slaps the next kid\'s right hand as they pass, then keeps running through and slows down past the line. The next kid stands just to the side of the lane, not in it, so nobody collides. First team with all 5 done wins. Best of 3, then reshuffle teams (set 2) and play best of 3 again. Running late: make the second set one race.',
+    note: 'Played Dec 12. Coaches picked this over the shuttle: no turns.' },
+  { id: 'shuttle-relay', name: 'Shuttle relay, 30 m', tag: 'Ours', team: { t: 'teams', n: 2 }, reps: 4, rest: '3 min between races',
+    setup: 'A start line and a cone 30 m out for each team.',
+    how: 'Two teams in lines behind the start. On Go, the first runner sprints to the cone, goes around it, sprints back and slaps the next kid\'s hand. First team with everyone back wins. Best of 3, then reshuffle and play again.',
+    note: 'Coaches went with the straight relay instead: the turn is hard on ankles and slows the sprint.' },
+  { id: 'handicap-knockout', name: 'Handicap knockout, 60 m', tag: 'Ours', team: { t: 'heats', k: 3 }, reps: 3, rest: '4 min between rounds',
+    setup: 'Cones every 1 m from 0 to 6 m behind the start. Needs everyone\'s 60 m time.',
+    how: 'Heats of 3. The faster kids start behind the line so everyone should hit the finish together: about 1 m back for every 0.15 s faster on the 60. Winner of each heat moves on. Keep going until a final of 3.',
+    note: 'Coaches aren\'t fans of this one. Kept on the list in case.' },
+  { id: 'partner-chase', name: 'Partner chase, 20 m', tag: 'New', team: { t: 'partners' }, reps: 6, rest: 'Walk back, about 90 s',
+    setup: 'Start line and a cone at 20 m. A second line 2 m behind the start.',
+    how: 'Partners close in speed. Runner in a 4 point stance on the start line, chaser in a 4 point stance 2 m behind. On Go, the chaser tries to touch the runner\'s back before the 20 m cone. Switch jobs every rep, 3 each. Chaser catches twice in a row: move the chaser back half a meter. No grabbing, a tap on the back only.',
+    note: 'Starts with a reason to push. Same 4 point start you already teach.' },
+  { id: 'reaction-race', name: 'Reaction race, 10 m', tag: 'New', team: { t: 'heats', k: 3 }, reps: 6, rest: '60 to 90 s between reps',
+    setup: 'Start line and a cone at 10 m, 3 lanes.',
+    how: 'Heats of 3. Start from a different spot each rep: 1) push-up position, 2) lying face down, hands by the shoulders, 3) sitting, facing away from the finish, 4) standing with your back to the finish, 5) 4 point stance, 6) your pick. Coach claps. First to the cone gets a point. Most points after 6 wins.',
+    note: 'Short and quick: fits on a speed day after the warmup or between drills.' },
+  { id: 'predict-60', name: 'Predict your 60', tag: 'New', team: { t: 'none' }, reps: 1, rest: 'Same as the 60 m trial',
+    setup: 'Run with the 60 m time trial on the Time trials screen.',
+    how: 'Before the trial, every kid tells a coach the time they think they\'ll run. Whoever lands closest to their own guess wins, not the fastest kid. Under 0.10 s off is a bullseye.',
+    note: 'Turns a trial day into a game so the new and slower kids can win too.' },
+  { id: 'team-clock-relay', name: 'Team clock relay, 200 m', tag: 'New', team: { t: 'size', k: 4 }, reps: 2, rest: 'At least 5 min before a team runs again',
+    setup: 'Cones at 50, 100 and 150 m around one lap.',
+    how: 'Teams of 4, one team on the track at a time so nobody bunches on the curve. Each kid runs 50 m and slaps the next kid\'s hand at the cone. Coach times the team from Go to the last kid crossing. Fastest team time wins. Run it twice, then reshuffle.',
+    note: 'Works on a 3 lane track because only one team runs at a time.' }
+];
+var GDATE = '2099-12-31';
+function gMeta(w) { try { return JSON.parse(w.notes || '{}') || {}; } catch (e) { return {}; } }
+function allGames(withHidden) {
+  var rows = (D && D.games) || [], by = {}, out = [];
+  rows.forEach(function (w) { var m = gMeta(w); by[m.base || w.id] = { w: w, m: m }; });
+  function fromRow(x, base) { var it = (x.w.items || [])[0] || {}; return { id: base, row: x.w.id, name: it.name || x.w.title, tag: x.m.tag || (base.indexOf('g') === 0 && !GAMES0.some(function (g) { return g.id === base; }) ? 'Ours' : ''), team: x.m.team || { t: 'none' }, reps: it.reps || 1, rest: it.rest || '', how: it.target || '', setup: x.m.setup || '', note: x.m.note || '', hidden: !!x.m.hidden, custom: !GAMES0.some(function (g) { return g.id === base; }) }; }
+  GAMES0.forEach(function (g) { var x = by[g.id]; out.push(x ? Object.assign({}, g, fromRow(x, g.id), { tag: g.tag }) : Object.assign({}, g)); delete by[g.id]; });
+  Object.keys(by).forEach(function (k) { out.unshift(fromRow(by[k], k)); });
+  return withHidden ? out : out.filter(function (g) { return !g.hidden; });
+}
+function gameById(id) { return allGames(true).filter(function (g) { return g.id === id; })[0]; }
+function gameFor(it) {
+  var n = String(it && it.name || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').trim(); if (!n) return null;
+  var gs = allGames(true);
+  return gs.filter(function (g) { var gn = g.name.toLowerCase(); return n === gn || n.indexOf(gn) === 0 || gn.indexOf(n.split(',')[0]) === 0 && n.split(',')[0].length > 6; })[0] || null;
+}
+function isGamePart(it) { return !!gameFor(it) || /\b(game|relay|knockout|chase|tag)\b/i.test(it && it.name || ''); }
+function teamLabel(tm) { tm = tm || {}; return tm.t === 'partners' ? 'Make partners' : tm.t === 'heats' ? 'Make heats of ' + (tm.k || 3) : tm.t === 'teams' || tm.t === 'size' ? 'Make teams' : ''; }
+function teamKind(tm) { tm = tm || {}; return tm.t === 'partners' ? 'Partners' : tm.t === 'heats' ? 'Heats of ' + (tm.k || 3) : tm.t === 'teams' ? (tm.n || 2) + ' teams' : tm.t === 'size' ? 'Teams of ' + (tm.k || 4) : 'No teams'; }
+
+/* Teams by speed: who's here, ranked by 60 m time (100 m scaled). Set 2 mixes them a second way. */
+function speedList() {
+  var ks = athletesHere().map(function (a) { return { a: a, sp: relaySpeed(a.email) }; });
+  ks.sort(function (x, y) { return (x.sp ? x.sp.s : 999) - (y.sp ? y.sp.s : 999); });
+  return ks;
+}
+function snake(ks, n) {   // playground pick by speed: 1 to n, then n back to 1
+  var t = []; for (var i = 0; i < n; i++) t.push([]);
+  ks.forEach(function (k, i) { var row = Math.floor(i / n), c = i % n; t[row % 2 ? n - 1 - c : c].push(k); });
+  return t;
+}
+function nextDoor(ks) { var o = ks.slice(); for (var i = 0; i + 1 < o.length; i += 2) { var x = o[i]; o[i] = o[i + 1]; o[i + 1] = x; } return o; }   // set 2: swap each pair of kids next to each other in speed
+function makeGroups(tm) {
+  var ks = speedList(), n;
+  if (tm.t === 'partners') {
+    var pr = []; for (var i = 0; i < ks.length; i += 2) pr.push(ks.slice(i, i + 2));
+    if (pr.length > 1 && pr[pr.length - 1].length === 1) pr[pr.length - 2].push(pr.pop()[0]);
+    var pr2 = []; var sh = ks.slice(1).concat(ks.slice(0, 1)); for (i = 0; i < sh.length; i += 2) pr2.push(sh.slice(i, i + 2));
+    if (pr2.length > 1 && pr2[pr2.length - 1].length === 1) pr2[pr2.length - 2].push(pr2.pop()[0]);
+    return { s1: pr, s2: pr2, word: 'Pair', ks: ks };
+  }
+  if (tm.t === 'heats') {
+    var k = tm.k || 3, hs = []; for (i = 0; i < ks.length; i += k) hs.push(ks.slice(i, i + k));
+    if (hs.length > 1 && hs[hs.length - 1].length === 1) hs[hs.length - 2].push(hs.pop()[0]);
+    return { s1: hs.reverse(), word: 'Heat', ks: ks };
+  }
+  n = tm.t === 'size' ? Math.max(2, Math.floor(ks.length / (tm.k || 4))) : Math.max(2, tm.n || 2);
+  return { s1: snake(ks, n), s2: snake(nextDoor(ks.slice(1)).concat(ks.slice(0, 1)), n), word: 'Team', ks: ks };
+}
+function teamsSheet(title, tm) {
+  if (!tm || tm.t === 'none') return;
+  var g = makeGroups(tm), none = g.ks.filter(function (k) { return !k.sp; }).length;
+  function col(nm, list) { return '<div class="card" style="flex:1 1 45%;min-width:130px;padding:8px 10px;margin:0"><b>' + nm + '</b>' + list.map(function (k) { return '<div style="display:flex;justify-content:space-between;gap:6px;padding:5px 0;border-top:1px solid var(--line)"><span>' + esc(first(k.a.name)) + '</span><span class="muted small">' + (k.sp ? esc(k.sp.lbl) : 'no time') + '</span></div>'; }).join('') + '</div>'; }
+  function set(nm, ls) { var L = 'ABCDEFGH'; return (nm ? '<div style="font-weight:800;margin:10px 0 6px">' + nm + '</div>' : '<div style="height:8px"></div>') + '<div style="display:flex;flex-wrap:wrap;gap:8px">' + ls.map(function (l, i) { return col(g.word + ' ' + (g.word === 'Team' ? L[i] : i + 1), l); }).join('') + '</div>'; }
+  openSheet(title, '<div class="muted small">Only who\'s here today, matched by their 60 m time (100 m if no 60 yet).' + (none ? ' ' + none + ' with no time go in as the slowest.' : '') + (g.word === 'Heat' ? ' Slowest heat first.' : '') + '</div>' +
+    (g.ks.length < 2 ? '<p class="muted">Take attendance first so the app knows who\'s here.</p>' : set(g.s2 ? 'Set 1' : '', g.s1) + (g.s2 ? set('Set 2 (mixed a different way)', g.s2) : '')) +
+    '<button class="btn alt wide" id="gtr" style="margin-top:12px">Update (after attendance or the 60s)</button>');
+  var b = $('#gtr'); if (b) b.onclick = function () { teamsSheet(title, tm); };
+}
+function gamePartBtns(it) {
+  if (!it || !isGamePart(it)) return '';
+  var g = gameFor(it), h = '';
+  if (g && teamLabel(g.team) && !/relay/i.test(it.name)) h += '<button class="btn sm" data-gteam="' + esc(g.id) + '" style="margin:6px 0">👥 ' + teamLabel(g.team) + '</button> ';
+  if (isCoach()) { GPARTS.push(it); h += '<button class="btn alt sm" data-gswap="' + (GPARTS.length - 1) + '" style="margin:6px 0">🔄 Swap game</button>'; }
+  return h;
+}
+function partOwner(it) { var r = null; D.workouts.forEach(function (w) { var i = (w.items || []).indexOf(it); if (i >= 0) r = { w: w, i: i }; }); return r; }
+var GPARTS = [];   // workout parts that showed a Swap game button (by reference, so the right part is swapped)
+function gameItem(g) { return { name: g.name, reps: g.reps || 1, target: g.how || '', rest: g.rest || '' }; }
+function saveWorkoutRec(w, items) { return authed('saveWorkout', { id: w.id, date: w.date, group: w.group, title: w.title, items: items, notes: w.notes || '' }); }
+function swapGameSheet(own) {
+  var cur = own.w.items[own.i];
+  openSheet('Swap game', '<div class="muted small">Now: <b>' + esc(shortName(cur.name)) + '</b>. Pick the game to play instead. Everything else in the workout stays the same.</div>' +
+    allGames().map(function (g) { return '<div class="card" data-pick="' + esc(g.id) + '" style="cursor:pointer;margin-top:8px"><b>' + esc(g.name) + '</b> ' + (g.tag === 'New' ? '<span class="tag" style="color:var(--yellow)">New</span>' : '') + '<div class="muted small">' + esc(teamKind(g.team)) + ' · ' + g.reps + (g.reps > 1 ? ' rounds' : ' round') + '</div></div>'; }).join(''), function (bd) {
+    $$('[data-pick]', bd).forEach(function (c) { c.onclick = function () {
+      var g = gameById(c.dataset.pick), items = own.w.items.map(function (x) { return { name: x.name, reps: x.reps, target: x.target, rest: x.rest }; });
+      var keep = (String(cur.name).match(/\(([^)]*\d:\d\d[^)]*)\)/) || [])[1];   // keep the time slot, like (1:20 to 1:42)
+      var ni = gameItem(g); if (keep) ni.name += ' (' + keep + ')';
+      items[own.i] = ni;
+      c.style.opacity = .5;
+      saveWorkoutRec(own.w, items).then(function () { Object.assign(cur, ni); closeSheet(); toast('Swapped to ' + g.name + '. Go back and open the part again to see it.', 3500); refresh(); }).catch(fail);
+    }; });
+  });
+}
+document.addEventListener('click', function (e) {
+  var t = e.target.closest && e.target.closest('[data-gteam],[data-gswap]'); if (!t) return; e.preventDefault();
+  if (t.dataset.gteam) { var g = gameById(t.dataset.gteam); if (g) teamsSheet(g.name, g.team); return; }
+  var it = GPARTS[Number(t.dataset.gswap)], own = it && partOwner(it);
+  if (!own && it) D.workouts.forEach(function (w) { (w.items || []).forEach(function (x, i) { if (!own && x.name === it.name) own = { w: w, i: i }; }); });
+  if (own) swapGameSheet(own); else toast('Couldn\'t find that workout part. Pull down to refresh and try again.');
+});
+
+/* Games tab (coaches) */
+var GSHOW_HIDDEN = false;
+function rGames() {
+  var gs = allGames(GSHOW_HIDDEN);
+  var h = '<div class="card"><b>🎲 Games</b><div class="muted small" style="margin-top:2px">One game per practice. Tap a game for how to play, teams, and to put it in a workout. Saturdays are Game Day.</div>' +
+    '<div class="row2" style="margin-top:10px"><button class="btn" id="gday">🎲 Game Day: pick today\'s game</button><button class="btn alt" id="gadd">+ Add a game</button></div></div>';
+  h += gs.map(function (g) {
+    return '<div class="card" data-game="' + esc(g.id) + '" style="cursor:pointer' + (g.hidden ? ';opacity:.5' : '') + '"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>' + esc(g.name) + '</b><span>' + (g.tag === 'New' ? '<span class="tag" style="color:var(--yellow)">New</span>' : g.tag ? '<span class="tag">' + esc(g.tag) + '</span>' : '') + (g.hidden ? '<span class="tag">Hidden</span>' : '') + '</span></div>' +
+      '<div class="muted small">' + esc(teamKind(g.team)) + ' · ' + g.reps + (g.reps > 1 ? ' rounds' : ' round') + (g.note ? ' · ' + esc(g.note) : '') + '</div></div>';
+  }).join('');
+  h += '<div style="text-align:center;margin:6px 0 14px"><a href="#" id="ghid" class="small">' + (GSHOW_HIDDEN ? 'Hide the hidden games' : 'Show hidden games') + '</a></div>';
+  $('#main').innerHTML = h;
+  bindCommon();
+  $$('[data-game]').forEach(function (c) { c.onclick = function () { gameSheet(c.dataset.game); }; });
+  $('#gadd').onclick = function () { gameEditor(null); };
+  $('#gday').onclick = function () { gamePicker(); };
+  $('#ghid').onclick = function (e) { e.preventDefault(); GSHOW_HIDDEN = !GSHOW_HIDDEN; rGames(); };
+}
+function todayGamePart() {
+  var td = localDay(), own = null;
+  D.workouts.filter(function (w) { return w.date === td; }).sort(wSort(1)).forEach(function (w) { (w.items || []).forEach(function (it, i) { if (!own && isGamePart(it)) own = { w: w, i: i }; }); });
+  return own;
+}
+function gamePicker() {
+  var own = todayGamePart();
+  if (own) return swapGameSheet(own);
+  openSheet('Game Day', '<div class="muted small">No game in today\'s workout yet. Pick one and it goes into today\'s workout (or a new Game Day workout if there\'s none).</div>' +
+    allGames().map(function (g) { return '<div class="card" data-pick="' + esc(g.id) + '" style="cursor:pointer;margin-top:8px"><b>' + esc(g.name) + '</b><div class="muted small">' + esc(teamKind(g.team)) + '</div></div>'; }).join(''), function (bd) {
+    $$('[data-pick]', bd).forEach(function (c) { c.onclick = function () { c.style.opacity = .5; useGameToday(gameById(c.dataset.pick)); }; });
+  });
+}
+function useGameToday(g) {
+  var td = localDay(), own = todayGamePart();
+  if (own) { var items = own.w.items.map(function (x) { return { name: x.name, reps: x.reps, target: x.target, rest: x.rest }; }); items[own.i] = gameItem(g);
+    return saveWorkoutRec(own.w, items).then(function () { closeSheet(); toast('Today\'s game is now ' + g.name + '.'); refresh(); }).catch(fail); }
+  var tw = D.workouts.filter(function (w) { return w.date === td && w.group === 'All'; }).sort(wSort(1))[0];
+  if (tw) {
+    var its = tw.items.map(function (x) { return { name: x.name, reps: x.reps, target: x.target, rest: x.rest }; }), at = its.length;
+    its.forEach(function (x, i) { if (at === its.length && /cool|core|stretch|walk/i.test(x.name)) at = i; });
+    its.splice(at, 0, gameItem(g));
+    return saveWorkoutRec(tw, its).then(function () { closeSheet(); toast(g.name + ' added to ' + tw.title + '.'); refresh(); }).catch(fail);
+  }
+  authed('saveWorkout', { id: '', date: td, group: 'All', title: 'Game Day: ' + g.name, items: [gameItem(g)], notes: g.setup ? 'Setup: ' + g.setup : '' })
+    .then(function () { closeSheet(); toast('Game Day workout posted for today.'); refresh(); }).catch(fail);
+}
+function gameSheet(id) {
+  var g = gameById(id); if (!g) return;
+  var tl = /relay/i.test(g.name) && g.team.t === 'teams' && (g.team.n || 2) === 2 ? 'relay' : teamLabel(g.team);
+  openSheet(g.name, '<div class="muted small">' + esc(teamKind(g.team)) + ' · ' + g.reps + (g.reps > 1 ? ' rounds' : ' round') + (g.rest ? ' · Rest: ' + esc(g.rest) : '') + '</div>' +
+    (g.setup ? '<div style="margin-top:8px"><b>Setup</b><div>' + esc(g.setup) + '</div></div>' : '') +
+    '<div style="margin-top:8px"><b>How to play</b><div>' + esc(g.how) + '</div></div>' +
+    (g.note ? '<div class="muted small" style="margin-top:8px">' + esc(g.note) + '</div>' : '') +
+    '<div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">' +
+    (tl === 'relay' ? '<button class="btn wide" data-relay>👥 Make relay teams</button>' : tl ? '<button class="btn wide" id="gtm">👥 ' + tl + '</button>' : '') +
+    '<button class="btn alt wide" id="guse">🎲 Use as today\'s game</button>' +
+    '<div class="row2"><button class="btn alt" id="ged">Edit</button><button class="btn alt" id="ghd">' + (g.custom ? 'Delete' : g.hidden ? 'Show again' : 'Hide') + '</button></div></div>', function (bd) {
+    var tm = $('#gtm', bd); if (tm) tm.onclick = function () { teamsSheet(g.name, g.team); };
+    $('#guse', bd).onclick = function () { this.disabled = true; useGameToday(g); };
+    $('#ged', bd).onclick = function () { gameEditor(g); };
+    $('#ghd', bd).onclick = function () {
+      var b = this; b.disabled = true;
+      if (g.custom) { if (!confirmTwice(b)) { b.disabled = false; return; } return authed('deleteWorkout', g.row).then(function () { closeSheet(); toast('Deleted.'); refresh(); }).catch(function (e) { fail(e); b.disabled = false; }); }
+      saveGame(g, { hidden: !g.hidden }).then(function () { closeSheet(); toast(g.hidden ? 'Back on the list.' : 'Hidden. "Show hidden games" brings it back.'); refresh(); }).catch(function (e) { fail(e); b.disabled = false; });
+    };
+  });
+}
+function confirmTwice(b) { if (b.dataset.sure) return true; b.dataset.sure = 1; b.textContent = 'Tap again to delete'; b.disabled = false; return false; }
+function saveGame(g, ch) {
+  var x = Object.assign({}, g, ch || {});
+  var meta = { base: x.id, team: x.team, setup: x.setup || '', note: x.note || '', hidden: !!x.hidden, tag: x.custom ? 'Ours' : '' };
+  return authed('saveWorkout', { id: x.row || '', date: GDATE, group: 'Games', title: x.name, items: [gameItem(x)], notes: JSON.stringify(meta) });
+}
+function gameEditor(g) {
+  var isNew = !g; g = g || { id: 'g' + Date.now().toString(36), name: '', team: { t: 'teams', n: 2 }, reps: 3, rest: '', how: '', setup: '', note: '', custom: true };
+  var TM = [['teams2', 'Make teams: 2 teams', { t: 'teams', n: 2 }], ['teams3', 'Make teams: 3 teams', { t: 'teams', n: 3 }], ['teams4', 'Make teams: 4 teams', { t: 'teams', n: 4 }], ['size4', 'Make teams: teams of 4', { t: 'size', k: 4 }], ['size5', 'Make teams: teams of 5', { t: 'size', k: 5 }], ['partners', 'Make partners', { t: 'partners' }], ['heats3', 'Make heats of 3', { t: 'heats', k: 3 }], ['none', 'No teams', { t: 'none' }]];
+  var curK = (TM.filter(function (t) { return JSON.stringify(t[2]) === JSON.stringify(g.team); })[0] || TM[0])[0];
+  openSheet(isNew ? 'Add a game' : 'Edit game',
+    '<label>Name</label><input id="gn" placeholder="Example: Partner chase, 20 m" value="' + esc(g.name) + '">' +
+    '<label>Teams</label><select id="gt">' + TM.map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === curK ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select>' +
+    '<div class="row2"><div><label>Rounds</label><input id="gr" type="number" min="1" max="20" value="' + (g.reps || 1) + '"></div><div><label>Rest</label><input id="gs" placeholder="3 min" value="' + esc(g.rest) + '"></div></div>' +
+    '<label>Setup</label><input id="gu" placeholder="Cones, distances, what you need" value="' + esc(g.setup) + '">' +
+    '<label>How to play</label><textarea id="gh" rows="6">' + esc(g.how) + '</textarea>' +
+    '<label>Coach note</label><input id="gno" placeholder="Why we play it, what to watch" value="' + esc(g.note) + '">' +
+    '<div style="margin-top:14px"><button class="btn wide" id="gsv">Save game</button></div>', function (bd) {
+    $('#gsv', bd).onclick = function () {
+      var b = this, nm = $('#gn', bd).value.trim(), how = $('#gh', bd).value.trim();
+      if (!nm || !how) return toast('Give it a name and how to play.');
+      b.disabled = true;
+      var tk = $('#gt', bd).value, tm = TM.filter(function (t) { return t[0] === tk; })[0][2];
+      saveGame(g, { name: nm, team: tm, reps: Math.max(1, Math.min(20, Number($('#gr', bd).value) || 1)), rest: $('#gs', bd).value.trim(), setup: $('#gu', bd).value.trim(), how: how, note: $('#gno', bd).value.trim() })
+        .then(function () { closeSheet(); toast('Game saved.'); TAB = 'games'; refresh(); }).catch(function (e) { fail(e); b.disabled = false; });
+    };
+  });
+}
+
 var DRILLPIC = {"Knee hugs": ["knee-hugs", 2], "Toy soldiers": ["toy-soldiers", 2], "Arm swings": ["arm-swings", 4], "Leg swings": ["leg-swings", 2], "Toe walks": ["toe-walks", 2], "Heel walks": ["heel-walks", 2], "Whole foot walk": ["whole-foot-walk", 2], "A stomps": ["a-stomps", 2], "A skips": ["a-skips", 2], "B skips": ["b-skips", 3], "High knees": ["high-knees", 2], "Butt kicks": ["butt-kicks", 2], "A switches": ["a-switches", 2], "Straight legs": ["straight-legs", 2], "High skips": ["high-skips", 2], "Pogos (forward and back)": ["pogos", 2], "Bounds": ["bounds", 2], "800 m jog": ["jog", 2]};
 function drillPic(name) {
   var d = DRILLPIC[name] || (/800|jog/i.test(name) ? DRILLPIC['800 m jog'] : null); if (!d) return '';
