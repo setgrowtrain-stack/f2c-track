@@ -80,7 +80,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://practice.f2c/api';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='3.0.0';
+var BUILD='3.0.1';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1821,10 +1821,15 @@ function timeTrial(opts) {
         try { watch(t); } catch (e) {}
         ctx.fillStyle = 'rgba(240,82,82,.9)'; if (LDIR === 'h') ctx.fillRect(0, Math.round(lineX * cv.height) - 2, cv.width, 4); else ctx.fillRect(Math.round(lineX * cv.width) - 2, 0, 4, cv.height);
       } else { cv.width = 640; cv.height = 360; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); }
-      var fs = Math.round(cv.height / 9);
-      ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, 0, cv.width, fs * 1.7);
-      ctx.fillStyle = '#5ccfe9'; ctx.font = '800 ' + fs + 'px Arial'; ctx.textBaseline = 'top'; ctx.fillText(go ? fmtT(t) : (LNK.role === 'finish' ? 'WAIT FOR GO' : 'READY'), fs * 0.3, fs * 0.15);
-      ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.round(fs * 0.42) + 'px Arial'; ctx.fillText(TT.ev + ' heat ' + (TT.done.length + 1) + '   ' + names, fs * 0.3, fs * 1.18);
+      /* Top band: clock (or READY) on the left, one line per lane on the right, so every runner's name shows. */
+      var fs = Math.round(cv.height / 11), ls = Math.round(fs * 0.8), ln = lanes.map(function (e, i) { return e ? 'L' + (i + 1) + '  ' + person(e).name : ''; }).filter(String);
+      var band = Math.max(fs * 1.9, ls * 1.25 * (ln.length + 1) + ls * 0.4);
+      ctx.fillStyle = 'rgba(0,0,0,.62)'; ctx.fillRect(0, 0, cv.width, band);
+      ctx.textBaseline = 'top'; ctx.fillStyle = '#5ccfe9'; ctx.font = '800 ' + fs + 'px Arial';
+      var big = go ? fmtT(t) : (LNK.role === 'finish' ? 'WAIT' : 'READY'); ctx.fillText(big, fs * 0.3, fs * 0.2);
+      ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.round(fs * 0.45) + 'px Arial'; ctx.fillText(TT.ev + ' · heat ' + (TT.done.length + 1), fs * 0.3, fs * 1.3);
+      var lx = Math.max(fs * 0.3 + ctx.measureText(big).width + fs * 0.8, cv.width * 0.42); ctx.font = '700 ' + ls + 'px Arial';
+      ln.forEach(function (x, i) { ctx.fillStyle = i % 2 ? '#e8f6fb' : '#fff'; ctx.fillText(x, lx, ls * 0.3 + i * ls * 1.25, cv.width - lx - fs * 0.3); });
       raf = requestAnimationFrame(draw);
     }
     draw();
