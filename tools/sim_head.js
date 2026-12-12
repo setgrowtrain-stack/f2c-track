@@ -39,7 +39,17 @@
       h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
       out += (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36); } return out;
   }
-  function uuid() { return (crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(16) + Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2))); }
+  function uuid() { var h = ''; for (var i = 0; i < 32; i++) h += Math.floor(Math.random() * 16).toString(16); return h.slice(0, 8) + '-' + h.slice(8, 12) + '-4' + h.slice(13, 16) + '-a' + h.slice(17, 20) + '-' + h.slice(20, 32); }
+  /* Shared test data: every change runs on each coach's phone with the same clock and the same random numbers, so all test phones hold the same data. */
+  var RDate = Date, RRand = Math.random;
+  function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function withDet(det, f) {
+    var fix = det.now, rnd = mulberry(det.seed);
+    function FD(a, b, c, d, e, g, h) { if (!(this instanceof FD)) return new RDate(fix).toString(); var n = arguments.length; return n === 0 ? new RDate(fix) : n === 1 ? new RDate(a) : new RDate(a, b, c === undefined ? 1 : c, d || 0, e || 0, g || 0, h || 0); }
+    FD.now = function () { return fix; }; FD.UTC = RDate.UTC; FD.parse = RDate.parse; FD.prototype = RDate.prototype;
+    window.Date = FD; Math.random = rnd;
+    try { return f(); } finally { window.Date = RDate; Math.random = RRand; }
+  }
   var folder = { getId: function () { return 'practice-folder'; }, createFolder: function () { return folder; }, createFile: function () { return { getId: function () { return 'practice-video'; } }; } };
   var G = {
     SpreadsheetApp: { getActiveSpreadsheet: function () { return SS; }, openById: function () { return SS; } },
@@ -93,26 +103,76 @@
     if (rows.some(function (r) { return r[1] === d; })) return;
     w.appendRow(['wprac' + d.replace(/-/g, ''), d, 'All', 'Practice 200s', JSON.stringify(ITEMS), 'Practice workout. Made-up kids, so try anything.', 'practice', new Date().toISOString()]);
   }
-  if (fresh) seed();
-  dailyWorkout(); save();
+  function midnight() { var d = new RDate(); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function reseed() { SS.sheets = {}; props = DB.props = {}; withDet({ now: midnight(), seed: 7 }, function () { seed(); }); }
+  if (fresh) reseed();
+  withDet({ now: midnight(), seed: 8 }, function () { dailyWorkout(); }); save();
 
-  function call(fn, args) { var o = JSON.parse(B.doPost({ postData: { contents: JSON.stringify({ fn: fn, args: args || [] }) } }).t); save(); if (!o.ok) throw new Error(o.error); return o.result; }
-  function signInAs(email) {
-    cache = {}; call('requestCode', [email]);
+  var SYNC = { topic: 'f2ct-test-sync-v1-q7x', st: null, ready: null, es: null, busy: Promise.resolve() };
+  try { SYNC.st = JSON.parse(rget('f2cp-sync') || 'null'); } catch (e) {}
+  if (!SYNC.st) SYNC.st = { epoch: '', applied: {} };
+  function syncSave() { var ks = Object.keys(SYNC.st.applied); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (k) { delete SYNC.st.applied[k]; }); rset('f2cp-sync', JSON.stringify(SYNC.st)); }
+  function exec(body, det, remote) {
+    var o = {}; try { o = JSON.parse(body || '{}'); } catch (e) {}
+    det = det || { now: RDate.now(), seed: Math.floor(RRand() * 2147483647) };
+    var t = withDet(det, function () { return B.doPost({ postData: { contents: body || '{}' } }).t; }); save();
+    if (!remote && o.fn && o.fn !== 'load' && body.length < 900000) {
+      var id = 'c' + det.now.toString(36) + det.seed.toString(36); SYNC.st.applied[id] = 1; syncSave();
+      realFetch('https://ntfy.sh/' + SYNC.topic, { method: 'POST', body: JSON.stringify({ k: 'call', id: id, body: body, det: det }) }).catch(function () {});
+    }
+    return t;
+  }
+  function call(fn, args) { var o = JSON.parse(exec(JSON.stringify({ fn: fn, args: args || [] }))); if (!o.ok) throw new Error(o.error); return o.result; }
+  function msgOf(n) { if (!n || n.event !== 'message') return Promise.resolve(null); if (n.attachment && n.attachment.url) return realFetch(n.attachment.url).then(function (r) { return r.text(); }).then(function (t) { try { return JSON.parse(t); } catch (e) { return null; } }).catch(function () { return null; }); try { return Promise.resolve(JSON.parse(n.message)); } catch (e) { return Promise.resolve(null); } }
+  function wipe(epoch) { reseed(); withDet({ now: midnight(), seed: 8 }, function () { dailyWorkout(); }); save(); SYNC.st = { epoch: epoch, applied: {} }; syncSave(); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('p:') === 0 && k !== 'p:f2ct-token' && k !== 'p:f2ct-email') RAW.del.call(localStorage, k); }); }
+  function applyMsg(n, m, live) {
+    if (!m) return false;
+    if (m.k === 'reset') { if (SYNC.st.epoch !== n.id) { wipe(n.id); if (live) { RAW.del.call(localStorage, 'p:f2ct-token'); location.reload(); } } return false; }
+    if (m.k === 'call' && m.id && !SYNC.st.applied[m.id] && m.det) { SYNC.st.applied[m.id] = 1; syncSave(); try { exec(m.body, m.det, true); } catch (e) {} return true; }
+    return false;
+  }
+  var realFetch = window.fetch.bind(window);
+  SYNC.ready = new Promise(function (done) {
+    var fin = function () { done(); live(); }, to = setTimeout(fin, 6000);
+    realFetch('https://ntfy.sh/' + SYNC.topic + '/json?poll=1&since=12h').then(function (r) { return r.text(); }).then(function (t) {
+      var ns = t.split('\n').filter(String).map(function (l) { try { return JSON.parse(l); } catch (e) { return null; } }).filter(function (n) { return n && n.event === 'message'; });
+      return Promise.all(ns.map(msgOf)).then(function (ms) {
+        var last = -1; ms.forEach(function (m, i) { if (m && m.k === 'reset') last = i; });
+        var ep = last >= 0 ? ns[last].id : 'start';
+        if (SYNC.st.epoch !== ep) { wipe(ep); if (localStorage.getItem('f2ct-token')) { RAW.del.call(localStorage, 'p:f2ct-token'); location.reload(); return; } }
+        for (var i = last + 1; i < ns.length; i++) applyMsg(ns[i], ms[i], false);
+        SYNC.lastId = ns.length ? ns[ns.length - 1].id : '';
+      });
+    }).catch(function () {}).then(function () { clearTimeout(to); fin(); });
+  });
+  function live() {
+    if (SYNC.es) return;
+    try {
+      SYNC.es = new EventSource('https://ntfy.sh/' + SYNC.topic + '/sse?since=' + (SYNC.lastId || Math.floor(RDate.now() / 1000)));
+      SYNC.es.onmessage = function (ev) { var n; try { n = JSON.parse(ev.data); } catch (e) { return; }
+        SYNC.busy = SYNC.busy.then(function () { return msgOf(n); }).then(function (m) { if (applyMsg(n, m, true)) setTimeout(function () { if (window.F2C_remoteChange) window.F2C_remoteChange(); }, 50); }); };
+    } catch (e) {}
+  }
+  function signInAs(email) { SYNC.ready.then(function () { signInNow(email); }); }
+  function signInNow(email) {
+    call('requestCode', [email]);
     var m = MAIL[MAIL.length - 1], code = (String(m && m.subject).match(/\d{6}/) || [])[0];
     var tok = call('verifyCode', [email, code]).token;
     localStorage.setItem('f2ct-token', tok); localStorage.setItem('f2ct-email', email); location.reload();
   }
 
-  var realFetch = window.fetch.bind(window);
   window.fetch = function (url, opt) {
     if (String(url) !== PAPI) return realFetch(url, opt);
-    return new Promise(function (res) { setTimeout(function () {
-      var t = B.doPost({ postData: { contents: (opt && opt.body) || '{}' } }).t; save();
+    return SYNC.ready.then(function () { return new Promise(function (res) { setTimeout(function () {
+      var t = exec((opt && opt.body) || '{}');
       res(new Response(t, { headers: { 'Content-Type': 'application/json' } }));
-    }, 60); });
+    }, 60); }); });
   };
-  window.F2C_PRACTICE = { reset: function () { RAW.del.call(localStorage, 'f2cp-db'); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('p:') === 0) RAW.del.call(localStorage, k); }); location.reload(); } };
+  /* Reset test wipes the test data on every coach's phone. */
+  window.F2C_PRACTICE = { reset: function () {
+    var go = function (ep) { wipe(ep || ('local' + RDate.now())); RAW.del.call(localStorage, 'p:f2ct-token'); location.reload(); };
+    realFetch('https://ntfy.sh/' + SYNC.topic, { method: 'POST', body: JSON.stringify({ k: 'reset' }) }).then(function (r) { return r.json(); }).then(function (n) { go(n && n.id); }).catch(function () { go(); });
+  } };
 
   document.addEventListener('DOMContentLoaded', function () {
     var s = document.createElement('style');

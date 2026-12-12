@@ -80,7 +80,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://practice.f2c/api';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='2.7.1';
+var BUILD='2.8.0';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -120,6 +120,7 @@ function api(fn) {
     .then(function (r) { return r.json(); })
     .then(function (j) {
       if (j.ok && j.data) { setD(j.data); FRESH = Date.now(); }
+      if (j.ok && TOKEN && !/^(load|markSeen|signOut|requestCode|verifyCode|version|bridge)$/.test(fn)) chgPing();
       if (j.ok) return j.result;
       var p = String(j.error || '').split(':'); var code = p[1], msg = p.slice(2).join(':') || 'Something went wrong.';
       if (code === 'signed_out') { signOutLocal(); }
@@ -178,7 +179,22 @@ function openSheet(title, html, mount) {
   if (mount) mount($('.bd', bg));
   return $('.bd', bg);
 }
-function closeSheet() { var s = $('#sheet'); if (s) s.remove(); }
+function closeSheet() { var s = $('#sheet'); if (s) s.remove(); if (PEND_RENDER && D && !busy()) { PEND_RENDER = false; render(); } }
+/* Live updates: when anyone saves something (attendance, pain notes, times, results, workouts), every other signed-in phone
+   gets a short "changed" ping (no names or data, just a code) and reloads within a few seconds. Coaches also re-check every minute. */
+var PEND_RENDER = false, CHG_ES = null, CHG_T = null;
+function chgTopic() { return lnkTopic().replace(/-start$/, '') + '-chg'; }
+function chgPing() { try { fetch('https://ntfy.sh/' + chgTopic(), { method: 'POST', body: JSON.stringify({ who: D && D.me ? lnkCode(D.me.email) : '', at: Date.now() }) }).catch(function () {}); } catch (e) {} }
+function remoteChange() { clearTimeout(CHG_T); CHG_T = setTimeout(function () { if (!D || !TOKEN) return; FRESH = 0; if (busy()) PEND_RENDER = true; refresh(); }, 1200); }
+window.F2C_remoteChange = remoteChange;
+function chgWatch() {
+  if (CHG_ES || !D || !D.me || !TOKEN) return;
+  try {
+    CHG_ES = new EventSource('https://ntfy.sh/' + chgTopic() + '/sse');
+    CHG_ES.onmessage = function (ev) { var m; try { m = JSON.parse(JSON.parse(ev.data).message); } catch (e) { return; } if (m && m.who !== lnkCode(D.me.email)) remoteChange(); };
+  } catch (e) {}
+  setInterval(function () { if (D && TOKEN && isCoach() && document.visibilityState === 'visible' && !busy() && Date.now() - FRESH > 55000) { FRESH = 0; refresh(); } }, 60000);
+}
 
 /* ------------------------------------------------- share the app (QR) */
 var SHARE_URL = 'https://setgrowtrain-stack.github.io/f2c-track/';
@@ -310,6 +326,7 @@ function badgeCheck() {
 }
 function render() {
   if (!D) return showLogin();
+  chgWatch();
   if (D.me.role !== 'coach' && !D.me.consent) return showConsent();
   $('#who').innerHTML = esc(first(D.me.name)) + '<br><a href="#" id="so2" style="font-size:12px">Sign out</a>';
   $('#so2').onclick = function (e) { e.preventDefault(); doSignOut(); };
@@ -1331,7 +1348,19 @@ function timeTrial(opts) {
     $$('#ev button', el).forEach(function (b) { if (b.dataset.v === ev) b.classList.add('on'); b.onclick = function () { $$('#ev button', el).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); ev = b.dataset.v; showLt(); }; });
     showLt();
     $('#x', el).onclick = function (e) { e.preventDefault(); close(); };
-    $$('#per button', el).forEach(function (b) { b.onclick = function () { $$('#per button', el).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); setPer(Number(b.dataset.n)); }; });
+    $$('#per button', el).forEach(function (b) { b.onclick = function () { $$('#per button', el).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); setPer(Number(b.dataset.n)); sendSetup(); }; });
+    /* Both coaches' phones share the heat setup: runners per heat, event, how heats are made and who is running. */
+    function sendSetup() { if (!LNK.es) return; lnkSend({ k: 'setup', id: 'u' + Date.now().toString(36) + LNK.me, per: PER, ev: ev, seed: typeof SEED === 'string' ? SEED : '', wk: WK ? WK.w.id + '|' + WK.k : '', who: $$('#who input[data-e]', el).filter(function (c) { return c.checked; }).map(function (c) { return lnkCode(c.dataset.e); }) }); }
+    setup.send = sendSetup;
+    if (!setup.heard) { setup.heard = true; lnkListen('setup', function (m) {
+      if (!document.body.contains(el) || !$('#per', el)) return;
+      if ((m.wk || '') !== (WK ? WK.w.id + '|' + WK.k : '')) return;
+      if (m.per) { setPer(m.per); $$('#per button', el).forEach(function (o) { o.classList.toggle('on', Number(o.dataset.n) === PER); }); }
+      if (m.ev && !WK) { var eb = $$('#ev button', el).filter(function (o) { return o.dataset.v === m.ev; })[0]; if (eb) { $$('#ev button', el).forEach(function (o) { o.classList.remove('on'); }); eb.classList.add('on'); ev = m.ev; showLt(); } }
+      if (m.seed) { var sb = $$('#seed button', el).filter(function (o) { return o.dataset.v === m.seed; })[0]; if (sb) sb.click(); }
+      if (m.who) { var w = {}; m.who.forEach(function (c) { w[c] = 1; }); $$('#who input[data-e]', el).forEach(function (c) { c.checked = !!w[lnkCode(c.dataset.e)]; }); }
+      toast('Heat setup updated from the other coach\'s phone.');
+    }); }
     var ROLE = LNK.role || 'both'; if (!LNK.role) lnkOpen('both');
     function roleTip() { $('#roletip', el).textContent = ROLE === 'finish' ? 'Finish: this phone films the finish line. The other coach picks Starter on their phone. GO on their phone starts the clock here.' : ROLE === 'start' ? 'Starter: this phone only starts the clock. The other coach sets up heats and the camera.' : ROLE === 'split' ? 'Split: stand at the split mark (halfway on a 200). Tap each runner as they pass. Their split goes to the finish phone.' : 'Start + Finish: this phone starts the clock and films the finish. Use it when the start and finish are in the same spot, like a 200 on a 200 m track. A Split phone can still join. For a 400 m track use two phones: Starter at the start, Finish at the line.'; }
     $$('#role button', el).forEach(function (b) { if (b.dataset.v === ROLE) b.classList.add('on'); b.onclick = function () {
@@ -1341,7 +1370,7 @@ function timeTrial(opts) {
     roleTip();
     var SEED = localStorage.getItem('f2ct-seed') || 'time';
     function seedTip() { $('#seedtip', el).textContent = SEED === 'time' ? 'Runners with close best times run together. Slowest heat first, fastest heat last. No time yet goes first.' : 'Heats go in the order of the list below.'; }
-    $$('#seed button', el).forEach(function (b) { if (b.dataset.v === SEED) b.classList.add('on'); b.onclick = function () { $$('#seed button', el).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); SEED = b.dataset.v; try { localStorage.setItem('f2ct-seed', SEED); } catch (e) {} seedTip(); }; });
+    $$('#seed button', el).forEach(function (b) { if (b.dataset.v === SEED) b.classList.add('on'); b.onclick = function () { $$('#seed button', el).forEach(function (o) { o.classList.remove('on'); }); b.classList.add('on'); var ch = SEED !== b.dataset.v; SEED = b.dataset.v; try { localStorage.setItem('f2ct-seed', SEED); } catch (e) {} seedTip(); if (ch && setup.send && !setup.applying) setup.send(); }; });
     seedTip();
     var rs = $('#resume', el); if (rs) rs.onclick = function () { heat(); };
     $('#vread', el).onclick = function (e) { e.preventDefault(); clearInterval(tick); videoReader(ev); };
