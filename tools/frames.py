@@ -16,4 +16,6 @@ F = {
  'standing-quad': ('az=115&d=6.4&ty=0.45&cy=0.6',[P(hipR=12,kneeR=145,ankleR=30,shR=35,elR=-30,shL=-80,elL=-10)]),
  'hip-flexor': (SIDE,[P(hipL=-90,kneeL=90,hipR=25,kneeR=115,ankleR=30,shL=15,shR=15,elL=-110,elR=-110)]),
  'calf': (SIDE,[P(lean=18,hipL=-22,kneeL=25,hipR=22,kneeR=0,ankleR=-22,ankleL=-10,shL=-75,shR=-75,elL=-25,elR=-25)]),
+ 'swimmers': (LOW,[P(lean=86,shL=-185,shR=-165,elL=0,elR=0,hipL=12,hipR=-4,kneeL=0,kneeR=0,ankleL=40,ankleR=40),
+                   P(lean=86,shL=-165,shR=-185,elL=0,elR=0,hipL=-4,hipR=12,kneeL=0,kneeR=0,ankleL=40,ankleR=40)]),
 }
