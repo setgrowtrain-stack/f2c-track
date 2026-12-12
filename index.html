@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='2.8.0';
+var BUILD='2.9.0';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1212,6 +1212,23 @@ function vgoStart(cb, msg) {   // cb(performance.now() time of the "Go"); msg(te
   listen();
 }
 function vgoBtnLabel(on) { return on ? '🎙 Voice start ON · say "On your mark, get set, go"' : '🎙 Voice start: off · tap to start with your voice'; }
+/* Live camera with the red line, for lining runners up before GO on any phone. Tap the picture to move the line. */
+function linePreview(box, stream, key) {
+  var v = document.createElement('video'), c = document.createElement('canvas');
+  v.muted = true; v.playsInline = true; v.autoplay = true; v.srcObject = stream; v.style.cssText = 'width:100%;display:block;border-radius:12px;background:#000';
+  c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;cursor:crosshair';
+  box.style.position = 'relative'; box.innerHTML = ''; box.appendChild(v); box.appendChild(c); v.play().catch(function () {});
+  var lx = 0.5; try { lx = Number(localStorage.getItem(key)) || 0.5; } catch (e) {}
+  function dir() { var m = 'auto'; try { m = localStorage.getItem('f2ct-lmode') || 'auto'; } catch (e) {} if (m !== 'auto') return m; if (window.innerWidth > window.innerHeight) return 'v'; var g = TILT; return g && Math.abs(g.x) > Math.abs(g.y) * 1.3 && Math.abs(g.x) > 5 ? 'h' : 'v'; }
+  c.addEventListener('click', function (e) { var r = c.getBoundingClientRect(); lx = Math.min(0.97, Math.max(0.03, dir() === 'h' ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width)); try { localStorage.setItem(key, lx); } catch (er) {} });
+  (function loop() {
+    if (!document.body.contains(c)) return;
+    var w = c.clientWidth, h = c.clientHeight; if (c.width !== w) c.width = w; if (c.height !== h) c.height = h;
+    var x = c.getContext('2d'); x.clearRect(0, 0, w, h); x.fillStyle = 'rgba(240,82,82,.95)';
+    if (dir() === 'h') x.fillRect(0, Math.round(lx * h) - 2, w, 4); else x.fillRect(Math.round(lx * w) - 2, 0, 4, h);
+    requestAnimationFrame(loop);
+  })();
+}
 var TILT = null;
 function tiltOn() {
   if (tiltOn.done) return; tiltOn.done = 1;
@@ -1330,9 +1347,9 @@ function timeTrial(opts) {
       (TT && ((TT.queue && TT.queue.length) || (TT.runs && TT.runs.length)) && !FILM ? '<button class="btn alt" id="ttclr" style="flex:0 0 auto;padding:0 14px">Clear</button>' : '') + '</div>' +
       (WK ? '<div class="card small" style="margin:6px 0">' + (WK.it.reps > 1 ? '<b>' + WK.it.reps + ' reps</b> · ' : '') + (itemPct(WK.it) ? '<b style="color:var(--yellow)">' + itemPct(WK.it) + '% effort</b> · ' : '') + 'rest ' + esc(WK.it.rest || mmss(WKREST)) + '. Times save to this workout, not to time trials.</div>' : '') +
       '<div style="margin:6px 0 2px"><a href="#" id="vread" class="small">📼 Read times from saved heat videos</a></div>' +
+      '<label>1. This phone is the</label><div class="seg" id="role"><button data-v="both">Start + Finish</button><button data-v="start">Starter</button><button data-v="finish">Finish</button><button data-v="split">Split</button></div><div class="small muted" id="roletip" style="margin-top:4px"></div>' +
+      '<label>2. Runners per heat</label><div class="seg" id="per" style="display:grid;grid-template-columns:repeat(9,1fr);gap:5px">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button data-n="' + n + '" style="min-width:0;padding:10px 0"' + (n === per() ? ' class="on"' : '') + '>' + n + '</button>'; }).join('') + '</div>' +
       '<label' + (WK ? ' style="display:none"' : '') + '>Event</label><div class="seg" id="ev"' + (WK ? ' style="display:none"' : '') + '>' + evs.map(function (e) { return '<button data-v="' + e + '">' + e + '</button>'; }).join('') + '</div>' +
-      '<label>Runners per heat</label><div class="seg" id="per" style="display:grid;grid-template-columns:repeat(9,1fr);gap:5px">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button data-n="' + n + '" style="min-width:0;padding:10px 0"' + (n === per() ? ' class="on"' : '') + '>' + n + '</button>'; }).join('') + '</div>' +
-      '<label>Phones</label><div class="seg" id="role"><button data-v="both">Start + Finish</button><button data-v="start">Starter</button><button data-v="finish">Finish</button><button data-v="split">Split</button></div><div class="small muted" id="roletip" style="margin-top:4px"></div>' +
       '<label>Make heats</label><div class="seg" id="seed"><button data-v="time">Group by time</button><button data-v="list">In list order</button></div>' +
       '<div class="small muted" id="seedtip" style="margin-top:4px"></div>' +
       '<label>Who is running?</label><div class="small muted" style="margin:-2px 0 6px">' + (hereM ? (setup.showAll ? 'Everyone on the team' : ath.length + ' here today') + ' · <a href="#" id="hereTg">' + (setup.showAll ? 'Only who\'s here' : 'Show everyone') + '</a>' : 'Attendance isn\'t taken yet, so everyone is listed.') + ' · <a href="#" id="attTT">' + (hereM ? 'Add a late arrival' : 'Take attendance') + '</a></div><div class="row2" style="margin-bottom:6px"><button class="btn alt sm" id="all">Everyone</button><button class="btn alt sm" id="none">Clear</button></div>' +
@@ -1569,6 +1586,7 @@ function timeTrial(opts) {
     el.innerHTML = '<div class="top"><a href="#" id="bk">‹ Back</a><b style="color:var(--text)">STARTER</b><span style="width:52px"></span></div>' +
       '<div class="card small" id="lst" style="margin:8px 0">' + lnkStatus() + '</div>' +
       '<div class="card" id="fst" style="margin:0 0 8px;text-align:center"></div>' +
+      '<div id="sprev" style="margin:0 0 4px"></div><button class="btn alt sm wide" id="scam" style="margin-bottom:8px"></button>' +
       '<div class="small muted" style="margin-bottom:8px">Tap GO right as you say "Go". The finish camera starts its clock from the moment of your tap.</div>' +
       '<button class="btn wide" id="sgo" style="min-height:220px;font-size:54px;font-weight:900">GO</button>' +
       '<button class="btn alt sm wide" id="vgo" style="margin-top:8px"></button><div class="small muted" id="vheard" style="min-height:16px"></div>' +
@@ -1583,8 +1601,17 @@ function timeTrial(opts) {
         (f.armed ? '<div style="color:var(--green);font-weight:700">Camera on, ready for GO</div>' : '<div style="color:var(--yellow);font-weight:700">⚠ Camera not on yet. Wait for it.</div>');
     }
     lnkSend({ k: 'hi', id: 'h' + Date.now().toString(36) + LNK.me }); fst();
+    var stc = (function () { try { return localStorage.getItem('f2ct-stcam') !== '0'; } catch (e) { return true; } })();
+    function stCam() {
+      var b = $('#scam', el), box = $('#sprev', el); if (!b || !box) return;
+      b.textContent = stc ? '📷 Hide camera' : '📷 Show camera (check the start line)';
+      if (stc) { tiltOn(); camOn().then(function (st) { if (stc && document.body.contains(box)) { linePreview(box, st, 'f2ct-line-start'); var t = document.createElement('div'); t.className = 'small muted'; t.textContent = 'Tap the picture to put the red line on the start line.'; box.appendChild(t); } }).catch(function (e) { box.innerHTML = '<div class="small muted">No camera: ' + esc(e.message) + '</div>'; }); }
+      else { box.innerHTML = ''; camOff(); }
+    }
+    $('#scam', el).onclick = function () { stc = !stc; try { localStorage.setItem('f2ct-stcam', stc ? '1' : '0'); } catch (e) {} stCam(); };
+    stCam();
     tick = setInterval(function () { var x = $('#lst', el); if (x) x.innerHTML = lnkStatus(); fst(); }, 700);
-    $('#bk', el).onclick = function (e) { e.preventDefault(); vgoStop(); clearInterval(tick); lnkClose(); setup(); };
+    $('#bk', el).onclick = function (e) { e.preventDefault(); vgoStop(); clearInterval(tick); camOff(); lnkClose(); setup(); };
     var vb = $('#vgo', el), vh = $('#vheard', el);
     function vgoGo() { vgoStart(function (at) { sendGo(Date.now() - (performance.now() - at), true); setTimeout(function () { if (vgoPref() && $('#vgo', el)) vgoGo(); }, 1500); }, function (m) { if (vh) vh.textContent = m; }); }
     vb.textContent = vgoBtnLabel(vgoPref()); if (vgoPref()) vgoGo();
@@ -1616,9 +1643,10 @@ function timeTrial(opts) {
     }
     el.innerHTML = '<div class="top"><a href="#" id="bkl">‹ Runners</a><b style="color:var(--text)">' + esc(TT.ev) + (WK && TT.reps > 1 ? ' · REP ' + TT.rep + '/' + TT.reps : '') + ' · HEAT ' + (TT.done.length + 1) + '</b><span>' + TT.queue.length + ' to go</span></div>' +
       '<div style="display:flex;align-items:center;justify-content:space-between;margin:8px 0"><span class="small muted">Lane 1 is the inside lane.</span><span style="display:flex;align-items:center;gap:8px"><span class="small muted">Per heat</span><button class="btn alt sm" id="pm" style="width:40px">−</button><b style="font-size:18px;min-width:16px;text-align:center">' + per() + '</b><button class="btn alt sm" id="pp" style="width:40px">+</button></span></div>' + idx().map(laneSel).join('') +
+      '<div id="hprev" style="margin:6px 0"><div class="small muted" style="padding:20px;text-align:center;background:#000;border-radius:12px">Starting the camera…</div></div><div class="small muted" style="margin:-2px 0 6px">Tap the picture to put the red line on the finish cone.</div>' +
       '<div class="card small" id="tip" style="margin-top:4px"></div>' +
       (LNK.role === 'finish' ? '<div class="card small" id="lst" style="margin-top:4px">' + lnkStatus() + '</div>' : '') +
-      '<div style="position:sticky;bottom:0;z-index:3;background:var(--bg);padding:8px 0 4px"><button class="btn wide" id="go" style="min-height:72px;font-size:' + (LNK.role === 'finish' ? '22' : '30') + 'px;font-weight:900">' + (LNK.role === 'finish' ? 'CAMERA ON · WAIT FOR GO' : '📷 CAMERA ON') + '</button></div>' +
+      '<div style="position:sticky;bottom:0;z-index:3;background:var(--bg);padding:8px 0 4px"><button class="btn wide" id="go" style="min-height:72px;font-size:' + (LNK.role === 'finish' ? '22' : '30') + 'px;font-weight:900">' + (LNK.role === 'finish' ? 'ARM CAMERA · WAIT FOR GO' : 'GO') + '</button>' + (LNK.role === 'finish' ? '' : '<div style="text-align:center;margin-top:6px"><a href="#" id="vstart" class="small">🎤 Start with my voice instead</a></div>') + '</div>' +
       '<button class="btn alt wide" id="nt" style="margin-top:10px">✓ They ran it, no time</button>' +
       '<div class="row2" style="margin-top:8px"><button class="btn alt sm" id="sw">Switch event</button><button class="btn alt sm" id="end">End trials</button></div>';
     function refreshRest() {
@@ -1634,8 +1662,9 @@ function timeTrial(opts) {
     }
     $$('[data-l]', el).forEach(function (s) { s.onchange = function () { lanes[Number(s.dataset.l)] = s.value || null; refreshRest(); if (LNK.role === 'finish' || LNK.role === 'both') lnkState({ ev: TT.ev, heat: TT.done.length + 1, armed: false, lanes: lanes.slice(), wk: WK ? WK.w.id + '|' + WK.k : '', rep: WK ? TT.rep : 0 }); }; });
     refreshRest(); tick = setInterval(refreshRest, 1000);
-    camOn().catch(function () {});   // ask for the camera now so Go starts recording instantly
-    $('#go', el).onclick = function () { tiltOn(); if (!lanes.some(Boolean)) return toast('Put someone in a lane.'); run(); };
+    tiltOn(); camOn().then(function (st) { var b = $('#hprev', el); if (b) linePreview(b, st, 'f2ct-line'); }).catch(function (e) { var b = $('#hprev', el); if (b) b.innerHTML = '<div class="small muted">No camera: ' + esc(e.message) + '</div>'; });
+    $('#go', el).onclick = function () { var at = performance.now(); if (!lanes.some(Boolean)) return toast('Put someone in a lane.'); run(LNK.role === 'finish' ? 0 : at); };
+    var vs = $('#vstart', el); if (vs) vs.onclick = function (e) { e.preventDefault(); if (!lanes.some(Boolean)) return toast('Put someone in a lane.'); run(0); };
     $('#sw', el).onclick = function () { clearInterval(tick); setup(); };
     $$('[data-out]', el).forEach(function (b) { b.onclick = function () {
       var e = b.dataset.out;
@@ -1675,7 +1704,7 @@ function timeTrial(opts) {
       .then(function (st) { cam = st; return st; });
   }
   function camOff() { cancelAnimationFrame(raf); if (cam) cam.getTracks().forEach(function (t) { t.stop(); }); cam = null; }
-  function run() {
+  function run(autoAt) {
     clearInterval(tick);
     var started = Date.now();
     el.innerHTML = '<div class="top"><b style="color:var(--text)">' + esc(TT.ev) + ' · HEAT ' + (TT.done.length + 1) + '</b><a href="#" id="ab">False start / restart</a></div>' +
@@ -1770,8 +1799,9 @@ function timeTrial(opts) {
       rec.start(500); $('#recdot', el).textContent = '● REC';
     }).catch(function (e) { $('#recdot', el).textContent = 'No camera: ' + e.message; });
     function goNow(at) { var sb = $('#stop', el); if (!sb || go) return; startNow(at); tiltOn(); sb.textContent = 'STOP'; sb.classList.add('red'); try { navigator.vibrate && navigator.vibrate(60); } catch (e) {} }
+    if (autoAt) setTimeout(function () { goNow(autoAt); }, 0);   // GO was tapped on the heat screen: the clock starts from that tap
     var vb = $('#vgo', el), vh = $('#vheard', el);
-    function vgoGo() { vgoStart(function (at) { goNow(at); if (vh) vh.textContent = 'GO! Started from your voice.'; }, function (m) { if (vh) vh.textContent = m; }); }
+    function vgoGo() { if (autoAt) return; vgoStart(function (at) { goNow(at); if (vh) vh.textContent = 'GO! Started from your voice.'; }, function (m) { if (vh) vh.textContent = m; }); }
     if (vb) {
       vb.textContent = vgoBtnLabel(vgoPref()); if (vgoPref()) vgoGo();
       vb.onclick = function () { var on = !vgoPref(); vgoSetPref(on); vb.textContent = vgoBtnLabel(on); if (on) vgoGo(); else { vgoStop(); if (vh) vh.textContent = ''; } };
