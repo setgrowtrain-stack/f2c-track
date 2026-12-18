@@ -78,7 +78,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbw-Gcsh8WEywf03nDnmVlMOfcA-E1m2kwXR55AgqFYRg3GIWWKnvVodRHAcWBe0zx3e/exec';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='3.0.9';
+var BUILD='3.1.0';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1776,7 +1776,7 @@ function timeTrial(opts) {
     var started = Date.now();
     el.innerHTML = '<div class="top"><b style="color:var(--text)">' + esc(TT.ev) + ' · HEAT ' + (TT.done.length + 1) + '</b><a href="#" id="ab">False start / restart</a></div>' +
       '<div style="position:relative;margin:8px 0"><canvas id="cv" style="width:100%;border-radius:12px;background:#000;display:block"></canvas><div id="recdot" class="small" style="position:absolute;bottom:8px;right:10px;color:#f05252;font-weight:700"></div></div>' +
-      '<div id="taps" style="display:flex;gap:6px;margin:4px 0">' + lanes.map(function (e, i) { return e ? '<button class="btn alt sm" data-tap="' + esc(e) + '" style="flex:1;padding:6px 4px;line-height:1.15">L' + (i + 1) + ' ' + esc(first(person(e).name)) + '<br><b data-tt>tap at line</b></button>' : ''; }).join('') + '</div>' +
+      '<div id="taps" style="display:flex;gap:6px;margin:4px 0">' + lanes.map(function (e, i) { return e ? '<button class="btn alt sm" data-tap="' + esc(e) + '" style="flex:1;padding:6px 4px;line-height:1.15">L' + (i + 1) + ' ' + esc(first(person(e).name)) + '<br><b data-tt>tap at line</b></button>' : ''; }).join('') + '</div><div style="text-align:right;margin:-2px 0 2px"><a href="#" id="tapundo" class="small" style="display:none">↶ Undo last tap</a></div>' +
       '<div style="position:sticky;bottom:0;z-index:3;background:var(--bg);padding:4px 0"><button class="btn ' + (LNK.role === 'finish' ? 'red' : '') + ' wide" id="stop" style="min-height:60px;font-size:24px;font-weight:900">' + (LNK.role === 'finish' ? 'STOP' : 'GO') + '</button></div>' +
       (LNK.role === 'finish' ? '<div class="card small" id="wgo" style="margin:4px 0;font-weight:700;color:var(--yellow)">Waiting for GO from the starter…</div>' : '<button class="btn alt sm wide" id="vgo" style="margin:4px 0"></button><div class="small muted" id="vheard" style="min-height:16px"></div>') +
       '<div class="small" id="xlist" style="margin:2px 0 4px;min-height:18px"></div>' +
@@ -1863,14 +1863,20 @@ function timeTrial(opts) {
       rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
       rec.start(500); $('#recdot', el).textContent = '● REC';
     }).catch(function (e) { $('#recdot', el).textContent = 'No camera: ' + e.message; });
-    TAPS = {};
+    /* Tap a runner's name each time they cross the red line. Every tap is a lap; the last tap is their finish,
+       so a 400 on a 200 m track works with no track size set. Undo removes the last tap. */
+    TAPS = {}; var TAPLOG = [];
+    function tapPaint(e) { var b = $$('[data-tap]', el).filter(function (x) { return x.dataset.tap === e; })[0]; if (!b) return; var a = TAPLAPS[e] || [], tt = $('[data-tt]', b);
+      tt.textContent = a.length ? (a.length > 1 ? 'lap ' + a.length + ' · ' : '') + fmtT(a[a.length - 1]) : 'tap at line'; b.classList.toggle('alt', !a.length); TAPS[e] = a.length ? a[a.length - 1] : null; }
+    var TAPLAPS = {};
     $$('[data-tap]', el).forEach(function (b) { b.onclick = function () {
-      var e = b.dataset.tap, tt = $('[data-tt]', b);
+      var e = b.dataset.tap;
       if (!go) return toast('The clock isn\'t running yet.');
-      if (TAPS[e] != null) { delete TAPS[e]; tt.textContent = 'tap at line'; b.classList.add('alt'); return; }
-      TAPS[e] = Math.ceil((performance.now() - go) / 10) / 100; tt.textContent = fmtT(TAPS[e]); b.classList.remove('alt');
+      (TAPLAPS[e] = TAPLAPS[e] || []).push(Math.ceil((performance.now() - go) / 10) / 100); TAPLOG.push(e); tapPaint(e);
+      var u = $('#tapundo', el); if (u) u.style.display = '';
       try { navigator.vibrate && navigator.vibrate(30); } catch (er) {}
     }; });
+    var tu = $('#tapundo', el); if (tu) tu.onclick = function (ev) { ev.preventDefault(); var e = TAPLOG.pop(); if (!e) return; (TAPLAPS[e] || []).pop(); tapPaint(e); if (!TAPLOG.length) tu.style.display = 'none'; };
     function goNow(at) { var sb = $('#stop', el); if (!sb || go) return; startNow(at); tiltOn(); sb.textContent = 'STOP'; sb.classList.add('red'); try { navigator.vibrate && navigator.vibrate(60); } catch (e) {} }
     if (autoAt) setTimeout(function () { goNow(autoAt); }, 0);   // GO was tapped on the heat screen: the clock starts from that tap
     var vb = $('#vgo', el), vh = $('#vheard', el);
@@ -1962,7 +1968,7 @@ function timeTrial(opts) {
     el.innerHTML = '<div class="top"><b style="color:var(--text)">' + esc(TT.ev) + ' · CHECK THE HEAT</b><span>' + fmtT(end) + '</span></div>' +
       (url ? '<video src="' + url + '" controls playsinline style="width:100%;border-radius:12px;margin:8px 0;background:#000"></video>' : '<div class="card small">No video for this heat. You can type times in Progress.</div>') +
       finishHtml() +
-      '<div class="small muted" style="margin:4px 0 8px">Did anyone ease up before the cone? Tap them. They rerun once at the end of the line after resting.</div>' +
+      '<div class="small muted" style="margin:4px 0 8px">Did anyone ease up before the finish? Tap them. They rerun once at the end of the line after resting.</div>' +
       idx().map(function (i) { return lanes[i] ? '<div class="card" style="display:flex;align-items:center;gap:10px;padding:8px 10px"><div style="flex:1"><b>' + esc(person(lanes[i]).name) + '</b> <span class="muted small">Lane ' + (i + 1) + '</span></div><button class="btn alt sm" data-pu="' + i + '">Pulled up</button></div>' : ''; }).join('') +
       '<button class="btn wide" id="ok" style="margin-top:6px">Save heat and set up the next one</button>' +
       (url ? '<a class="btn alt wide" style="margin-top:8px" download="' + esc(localDay() + ' ' + TT.ev + ' heat ' + (TT.done.length + 1)) + (/mp4/.test(mime) ? '.mp4' : '.webm') + '" href="' + url + '">Also save video to this phone</a>' : '');
