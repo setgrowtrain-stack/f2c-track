@@ -80,7 +80,7 @@ a{color:var(--blue2)}
 <script>
 /* Fit 2 Compete Track. Screens for the Apps Script backend in backend/Code.gs. */
 var API_URL = 'https://practice.f2c/api';   // set after the backend is deployed (Apps Script web app /exec URL)
-var BUILD='3.0.8';
+var BUILD='3.0.9';
 
 var TOKEN = localStorage.getItem('f2ct-token') || '';
 var D = null, TAB = (function () { try { return localStorage.getItem('f2ct-tab') || 'today'; } catch (e) { return 'today'; } })(), SAVING = 0;
@@ -1381,7 +1381,7 @@ function timeTrial(opts) {
       '<label>Who is running?</label><div class="small muted" style="margin:-2px 0 6px">' + (hereM ? (setup.showAll ? 'Everyone on the team' : ath.length + ' here today') + ' · <a href="#" id="hereTg">' + (setup.showAll ? 'Only who\'s here' : 'Show everyone') + '</a>' : 'Attendance isn\'t taken yet, so everyone is listed.') + ' · <a href="#" id="attTT">' + (hereM ? 'Add a late arrival' : 'Take attendance') + '</a></div><div class="row2" style="margin-bottom:6px"><button class="btn alt sm" id="all">Everyone</button><button class="btn alt sm" id="none">Clear</button></div>' +
       '<div id="who">' + ath.map(function (a) { return '<div class="ttr"><label class="chk"><input type="checkbox" data-e="' + esc(a.email) + '"' + ((!opts.emails || opts.emails.indexOf(a.email) >= 0) && !isOut(a.email, WK ? WK.w.id : 'tt', WK ? WK.k : '') ? ' checked' : '') + '> ' + esc(a.name) + (isOut(a.email, WK ? WK.w.id : 'tt', WK ? WK.k : '') ? ' <span class="small" style="color:var(--yellow)">out</span>' : '') + '</label><div data-lt="' + esc(a.email) + '"></div></div>'; }).join('') + '</div>' +
       (ath.length ? '' : '<p class="muted">Add athletes in the Team tab first.</p>') +
-      '<div class="card" style="margin-top:10px"><b>Coach notes</b><div class="small muted" style="margin-top:4px">Tap GO as you say "Go". The camera records with the clock on every frame. Point it across the finish cone and keep the cone in the picture; Each time is read from the frame where the chest crosses. Tap Stop after the last runner. A tripod or something steady to lean on helps.<br>Rest: a rerun of the same 100 needs 6 minutes, a 200 needs 10, a 400 or 800 needs 60, and switching events needs 10. The app counts this for you.</div></div>' +
+      '<div class="card" style="margin-top:10px"><b>Coach notes</b><div class="small muted" style="margin-top:4px">Tap GO as you say "Go". The camera records with the clock on every frame. Point it across the finish line and put the red line where they finish; Each time is read from the frame where the chest crosses. Tap Stop after the last runner. A tripod or something steady to lean on helps.<br>Rest: a rerun of the same 100 needs 6 minutes, a 200 needs 10, a 400 or 800 needs 60, and switching events needs 10. The app counts this for you.</div></div>' +
       '' +
       '';
     var ev = opts.ev || (TT && TT.ev) || '100m';
@@ -1511,7 +1511,7 @@ function timeTrial(opts) {
       '<div style="position:relative;margin:4px 0"><canvas id="scv" style="width:100%;border-radius:12px;background:#000;display:block"></canvas><div id="scam" class="small" style="position:absolute;top:8px;right:10px;color:#f05252;font-weight:700"></div></div>' +
       '<button class="btn alt sm wide" id="sldir" style="margin:4px 0 8px"></button>' +
       '<div id="sp"></div>' +
-      '<div class="small muted" style="margin-top:8px">Tap the picture to put the red line on your split cone. The camera catches each runner who breaks the line. Tap each runner\'s name as they pass: the camera time is used when it caught them, otherwise your tap time. To fix one, tap a crossing time, then the runner. Splits show on the finish phone and save to each athlete\'s times when the next heat starts, or tap Save splits now.</div>';
+      '<div class="small muted" style="margin-top:8px">Tap the picture to put the red line where the split is. The time is caught when a runner crosses it. The camera catches each runner who breaks the line. Tap each runner\'s name as they pass: the camera time is used when it caught them, otherwise your tap time. To fix one, tap a crossing time, then the runner. Splits show on the finish phone and save to each athlete\'s times when the next heat starts, or tap Save splits now.</div>';
     var cv = $('#scv', el), vid = document.createElement('video'); vid.muted = true; vid.playsInline = true;
     var frame = lineCam(cv, $('#sldir', el), 'f2ct-sline', function (t) { xs.push({ t: Math.ceil(t * 100) / 100, c: null }); paint(); });
     function loop() {
@@ -1782,7 +1782,7 @@ function timeTrial(opts) {
       '<div style="position:sticky;bottom:0;z-index:3;background:var(--bg);padding:4px 0"><button class="btn ' + (LNK.role === 'finish' ? 'red' : '') + ' wide" id="stop" style="min-height:60px;font-size:24px;font-weight:900">' + (LNK.role === 'finish' ? 'STOP' : 'GO') + '</button></div>' +
       (LNK.role === 'finish' ? '<div class="card small" id="wgo" style="margin:4px 0;font-weight:700;color:var(--yellow)">Waiting for GO from the starter…</div>' : '<button class="btn alt sm wide" id="vgo" style="margin:4px 0"></button><div class="small muted" id="vheard" style="min-height:16px"></div>') +
       '<div class="small" id="xlist" style="margin:2px 0 4px;min-height:18px"></div>' +
-      '<div class="small muted">' + (LNK.role === 'finish' ? '' : 'Line up the red line first: tap the picture right on the finish cone. Then tap GO as you say "Go". ') + 'Every time a runner breaks the line, the time is caught. Tap Stop after the last runner crosses.</div>' +
+      '<div class="small muted">' + (LNK.role === 'finish' ? 'Tap the picture where the runners finish. ' : 'Tap the picture where the runners finish, then tap GO as you say "Go". ') + 'The red line is the finish: each runner\'s time stops when they cross it. Tap a runner\'s name as they cross too. Whoever is on the finish phone taps Stop after the last runner, then Save heat.</div>' +
       '<button class="btn alt sm wide" id="ldir" style="margin-top:8px"></button>';
     var cv = $('#cv', el), ctx = cv.getContext('2d'), vid = document.createElement('video');
     vid.muted = true; vid.playsInline = true;
