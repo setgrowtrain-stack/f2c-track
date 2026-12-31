@@ -118,6 +118,7 @@ var STEP = {even:.8, standard:.63, top:.42};
 // Whole $5 bills when that keeps every place above the next, otherwise whole dollars.
 function payouts(n, split){
   split = split || DEFAULT_SPLIT;
+  if(split.amounts) return split.amounts.slice();
   if(!n) return [];
   var paid = Math.min(split.places, Math.max(1,n-1)), pot = n*ENTRY, extra = pot-paid*ENTRY;
   if(paid===1) return [pot];
@@ -133,7 +134,7 @@ function payouts(n, split){
 function gameResults(g, couples){
   var list = couples.filter(function(c){ return g.done && typeof g.scores[c.id]==='number'; })
     .map(function(c){ return {id:c.id, score:g.scores[c.id]}; });
-  list.sort(function(a,b){ return g.mode==='high' ? b.score-a.score : a.score-b.score; });
+  list.sort(function(a,b){ return g.mode==='high'||g.mode==='win' ? b.score-a.score : a.score-b.score; });
   for(var i=0;i<list.length;){
     var j=i, sum=0;
     while(j<list.length && list[j].score===list[i].score){ sum+=pointsFor(j+1); j++; }
@@ -250,7 +251,13 @@ function upload(files){
   }
   next();
 }
-document.addEventListener('change',function(e){ if((e.target.id==='pic'||e.target.id==='cam')&&e.target.files.length) upload(e.target.files); });
+document.addEventListener('change',function(e){ if((e.target.id==='rcam'||e.target.id==='rpic')&&e.target.files.length) rulesUpload(e.target.files[0]); if((e.target.id==='pic'||e.target.id==='cam')&&e.target.files.length) upload(e.target.files); });
+function rulesImg(g){ setTimeout(function(){loadThumbs([g.pic.id]);}); return '<button class="ph" style="margin:12px 0" data-do="rules" data-id="'+g.id+'"><img data-th="'+g.pic.id+'" src="'+(TH[g.pic.id]||BLANK)+'" alt="Picture of the rules"><div style="padding:10px 16px;font-weight:500">Tap to read the rules</div></button>'; }
+function openRules(id){
+  var g=byId(S.games,id); if(!g||!g.pic) return; viewing=g.pic.id;
+  $('view').innerHTML='<b>'+h(g.name)+' rules</b><img id="full" src="'+(TH[g.pic.id]||BLANK)+'" alt="Rules for '+h(g.name)+'"><div class="btns"><button class="b" data-do="closephoto">Close</button></div>'; $('view').hidden=false;
+  send(function(b){ if(viewing===g.pic.id&&$('full')) $('full').src='data:image/jpeg;base64,'+b; },function(){},'photo',{id:g.pic.id});
+}
 function openPhoto(id){
   var l=pics(), k=l.map(function(p){return p.id;}).indexOf(id); if(k<0) return; viewing=id;
   $('view').innerHTML='<div><b>'+h(who(l[k]))+'</b> <span class="soft">'+when(l[k])+'</span></div>'+img(l[k]).replace('<img','<img id="full"')+'<div class="btns">'+(k?'<button class="b alt" data-do="photo" data-id="'+l[k-1].id+'">Newer</button>':'')+(l[k+1]?'<button class="b alt" data-do="photo" data-id="'+l[k+1].id+'">Older</button>':'')+(HOST?'<button class="b alt" data-do="delphoto" data-id="'+id+'">Remove</button>':'')+'<button class="b" data-do="closephoto">Close</button></div>';
@@ -312,7 +319,7 @@ function pill(t,c){ return '<span class="pill '+(c||'')+'">'+t+'</span>'; }
 function nextCard(){
   var n=now(), open=S.games.filter(function(g){return !g.done;});
   var live=open.filter(function(g){return startMs(g)<=n;}).pop(), nx=open.filter(function(g){return startMs(g)>n;})[0], o='';
-  if(live) o+=art(live,pill('Playing now','live'))+(live.how&&!tvOn?'<div class="card how"><div class="pre" style="margin:0">'+h(live.how)+'</div></div>':'');
+  if(live) o+=art(live,pill('Playing now','live'))+(live.pic&&!tvOn?rulesImg(live):'')+(live.how&&!tvOn?'<div class="card how"><div class="pre" style="margin:0">'+h(live.how)+'</div></div>':'');
   if(nx) o+=art(nx,pill('Next at '+clockTime(nx.t),live?'':'live')+'<span class="pill done" data-until="'+startMs(nx)+'"></span>');
   return o;
 }
@@ -337,33 +344,47 @@ function games(){
   return o+S.games.map(function(g){
     var r=gameResults(g,S.couples);
     return '<div class="card">'+art(g,pill(clockTime(g.t))+(g.done?pill('Finished','done'):''))+
-      (g.how?'<p class="pre">'+h(g.how)+'</p>':'')+(g.scoring?'<p class="pre soft">Scoring: '+h(g.scoring)+'</p>':'')+
-      (g.done?'<table style="margin-top:10px">'+r.map(function(x){return '<tr><td>'+ord(x.place)+' '+h(team(x.id))+(g.mode!=='place'?' <span class="soft small">scored '+x.score.toLocaleString('en-US')+'</span>':'')+'</td><td>+'+pts(x.pts)+'</td></tr>';}).join('')+'</table>':'')+
+      (g.how?'<p class="pre">'+h(g.how)+'</p>':'')+(g.pic?rulesImg(g):'')+(g.scoring?'<p class="pre soft">Scoring: '+h(g.scoring)+'</p>':'')+
+      (g.done?'<table style="margin-top:10px">'+r.map(function(x){return '<tr><td>'+ord(x.place)+' '+h(team(x.id))+(g.mode!=='place'&&g.mode!=='win'?' <span class="soft small">scored '+x.score.toLocaleString('en-US')+'</span>':'')+'</td><td>+'+pts(x.pts)+'</td></tr>';}).join('')+'</table>':'')+
       (HOST?'<div class="btns"><button class="b" data-do="scores" data-id="'+g.id+'">'+(g.done?'Fix scores':'Enter scores')+'</button><button class="b alt" data-do="game" data-id="'+g.id+'">Edit game</button></div>':'')+'</div>';
   }).join('');
 }
 function pot(){
   var n=S.couples.length, p=payouts(n,S.split);
   return '<div class="card"><div class="soft">'+n+' couple'+(n===1?'':'s')+' at $'+ENTRY+' each</div><div class="num" style="font-size:76px;line-height:1">$'+n*ENTRY+'</div></div>'+
-    (n>1?'<h2>How the pot splits</h2><div class="card"><table>'+splitRows(p)+'</table></div>':'')+
+    (p.length>1?'<h2>How the pot splits</h2><div class="card"><table>'+splitRows(p)+'</table></div>':'')+
     '<h2>How points work</h2><p>Every game pays the same Cup Points, whether the game itself scores to 1 or to 1,000. Only your finish counts.</p><div class="card"><table>'+
     POINTS.slice(0,Math.max(5,Math.min(n,POINTS.length))).map(function(v,i){return '<tr><td>'+ord(i+1)+'</td><td>'+v+'</td></tr>';}).join('')+'</table></div>'+
     '<p>If couples tie in a game, they share the points for those places. Double points games count twice. Sit a game out and you get 0.</p>'+
     '<p>If couples tie overall, most 1st place finishes wins, then most 2nds, and so on, then who did better in the last game. If they are still tied, they split the prize money for those places.</p>';
 }
 function splitBox(){
-  var n=S.couples.length, d=pick||S.split, p=payouts(n,d), max=Math.min(6,Math.max(1,n-1)), same=d.places===S.split.places&&d.style===S.split.style, o='';
+  var n=S.couples.length, d=pick||S.split, p=payouts(n,d), max=Math.min(6,Math.max(1,n-1)), same=JSON.stringify([d.places,d.style,d.amounts])===JSON.stringify([S.split.places,S.split.style,S.split.amounts]), o='', own='<div class="btns"><button class="b alt full" data-do="amounts">'+(d.amounts?'Change our amounts':'Enter our own amounts')+'</button></div>';
   function opt(kind,val,txt,on){ return '<button class="b '+(on?'on':'alt')+'" data-do="pick" data-kind="'+kind+'" data-val="'+val+'" aria-pressed="'+on+'">'+txt+'</button>'; }
   o+='<h2 style="margin-top:0">Payouts</h2>';
-  if(n<2) return o+'<p class="soft">Once two couples sign up you can choose the split here.</p>';
+  if(d.amounts) return o+'<div class="card"><div class="soft">Your own amounts</div><table>'+splitRows(p)+'</table>'+potNote(p,n)+'</div>'+own+'<div class="btns" style="margin-top:8px"><button class="b alt full" data-do="suggested">Go back to the suggested split</button></div>';
+  if(n<2) return o+own+'<p class="soft">Once two couples sign up you can also choose a suggested split here.</p>';
   o+='<div>How many places get paid</div><div class="btns">'; for(var i=1;i<=max;i++) o+=opt('places',i,i,p.length===i); o+='</div>';
   if(p.length>2) o+='<div style="margin-top:14px">How it’s split</div><div class="btns">'+opt('style','even','Closer together',d.style==='even')+opt('style','standard','Standard',d.style==='standard')+opt('style','top','Big 1st prize',d.style==='top')+'</div>';
   o+='<div class="card" style="margin-top:14px"><div class="soft">$'+n*ENTRY+' pot, '+n+' couples</div><table>'+splitRows(p)+'</table>'+
     (d.places>p.length?'<p class="soft small">You picked '+d.places+' places. That kicks in once '+(d.places+1)+' couples are in.</p>':'')+
-    (same?'<p class="soft small" style="margin-bottom:0">This is what everyone sees now.</p>':'<div class="btns"><button class="b" data-do="savesplit">Use this split</button><button class="b alt" data-do="unpick">Keep the current one</button></div>')+'</div>';
+    (same?'<p class="soft small" style="margin-bottom:0">This is what everyone sees now.</p>':'<div class="btns"><button class="b" data-do="savesplit">Use this split</button><button class="b alt" data-do="unpick">Keep the current one</button></div>')+'</div>'+own;
   return o;
 }
-function splitRows(p){ return p.map(function(v,i){return '<tr><td>'+ord(i+1)+' place</td><td class="cash">'+money(v)+(i===p.length-1&&i?' <span class="soft small">money back</span>':'')+'</td></tr>';}).join(''); }
+function sum(a){ return a.reduce(function(x,y){return x+y;},0); }
+function potNote(p,n){ var d=Math.round((n*ENTRY-sum(p))*100)/100;
+  return '<p class="small" id="note" style="margin-bottom:0">Adds up to <b>'+money(sum(p))+'</b>. '+(d===0?'That’s the whole pot.':d>0?'<b style="color:#ffcf5c">'+money(d)+' of the $'+n*ENTRY+' pot is left over.</b>':'<b style="color:#ffcf5c">That’s '+money(-d)+' more than the $'+n*ENTRY+' pot.</b>')+'</p>'; }
+var amt=[];
+function amountForm(){
+  var n=S.couples.length, sug=amt.length<=6&&n>amt.length?payouts(n,{places:amt.length,style:'standard'}):[];
+  sheet('<h1>Our payouts</h1><p class="soft">Type what each place wins. Leave out any place that doesn’t get paid.</p><form data-form="amounts">'+
+    amt.map(function(v,i){return '<div class="row"><label class="grow" style="margin:0" for="a'+i+'">'+ord(i+1)+' place'+(sug[i]!=null?'<br><span class="soft small">Suggested '+money(sug[i])+'</span>':'')+'</label><b>$</b><input class="score amt" id="a'+i+'" inputmode="decimal" autocomplete="off" value="'+(v==null?'':v)+'"></div>';}).join('')+
+    '<div class="btns">'+(amt.length<20?'<button type="button" class="b alt" data-do="addplace">Add a place</button>':'')+(amt.length>1?'<button type="button" class="b alt" data-do="dropplace">Remove '+ord(amt.length)+'</button>':'')+(sug.length===amt.length?'<button type="button" class="b alt" data-do="fillsug">Fill in suggested</button>':'')+'</div>'+
+    potNote(readAmt(),n)+'<div class="btns"><button class="b">Save payouts</button>'+CANCEL+'</div></form>');
+}
+function readAmt(){ return amt.map(function(v){ v=Number(String(v==null?'':v).replace(/[$,\s]/g,'')); return isFinite(v)?v:0; }); }
+document.addEventListener('input',function(e){ if(e.target.classList.contains('amt')){ amt[+e.target.id.slice(1)]=e.target.value; $('note').outerHTML=potNote(readAmt(),S.couples.length); } });
+function splitRows(p){ return p.map(function(v,i){return '<tr><td>'+ord(i+1)+' place</td><td class="cash">'+money(v)+(i===p.length-1&&i&&v===ENTRY?' <span class="soft small">money back</span>':'')+'</td></tr>';}).join(''); }
 function host(){
   var un=S.couples.filter(function(c){return !c.paid;}), n=S.couples.length;
   return '<button class="b full" style="margin-bottom:26px" data-do="tvon">Show the scoreboard on the TV</button>'+splitBox()+'<h2>Entry money</h2><p>Collected <b class="cash">$'+(n-un.length)*ENTRY+'</b> of $'+n*ENTRY+'.'+(un.length?' Still waiting on '+un.length+'.':'')+' The pot counts everyone signed up, so remove anyone who isn’t playing.</p>'+
@@ -400,20 +421,36 @@ function allTeams(){
 function coupleForm(kind,c,btn){
   return '<form data-form="'+kind+'" data-id="'+(c.id||'')+'"><label for="f1">Family or team name</label><input id="f1" name="team" maxlength="40" required autocomplete="off" placeholder="The Ruffins" value="'+h(c.team)+'"><label for="f2">Both first names</label><input id="f2" name="names" maxlength="60" autocomplete="off" placeholder="Nicholas and Deidra" value="'+h(c.names)+'"><div class="btns"><button class="b">'+btn+'</button>'+(kind==='signup'?'':CANCEL)+'</div></form>';
 }
+var gpic=null, gbusy=false;
+function rulesBox(){
+  if(gbusy) return '<div class="btns"><div class="b full" style="text-align:center" role="status">Saving the picture…</div></div>';
+  if(gpic){ setTimeout(function(){loadThumbs([gpic&&gpic.id]);}); return '<div class="ph" style="margin:12px 0 0"><img data-th="'+gpic.id+'" src="'+(TH[gpic.id]||BLANK)+'" alt="Picture of the rules" style="object-fit:contain"></div><div class="btns"><button type="button" class="b alt" data-do="droprules">Remove picture</button></div>'; }
+  if(!S.photos) return '';
+  return '<div class="btns"><input id="rcam" type="file" accept="image/*" capture="environment"><label class="b alt" for="rcam">Take a picture of the rules</label><input id="rpic" type="file" accept="image/*"><label class="b alt" for="rpic">Choose a picture</label></div>';
+}
+function rulesUpload(f){
+  function show(){ if($('rules')) $('rules').innerHTML=rulesBox(); }
+  function bad(e){ gbusy=false; show(); toast(String(e&&e.message||e).replace(/^\w*Error: /,'')); }
+  gbusy=true; show();
+  shrink(f,2000,4500000).then(function(full){ return shrink(f,600,95000).then(function(th){
+    send(function(p){ gbusy=false; gpic=p; TH[p.id]='data:image/jpeg;base64,'+th; show(); },bad,'rulesPhoto',{full:full,thumb:th}); }); }).catch(bad);
+}
 function gameForm(g){
   var isNew=!g.id, m=g.t==null?null:g.t%1440, v=m==null?'':('0'+Math.floor(m/60)).slice(-2)+':'+('0'+m%60).slice(-2);
   function opt(val,txt,cur){return '<option value="'+val+'"'+(String(cur)===String(val)?' selected':'')+'>'+txt+'</option>';}
+  gpic=g.pic||null;
   sheet('<h1>'+(isNew?'Add a game':'Edit game')+'</h1><form data-form="game" data-id="'+(g.id||'')+'"><label for="g1">Game</label><input id="g1" name="name" maxlength="60" required autocomplete="off" value="'+h(g.name)+'">'+
    '<label for="g2">Start time</label><input id="g2" name="time" type="time" required value="'+v+'">'+
-   '<label for="g3">How it’s played</label><textarea id="g3" name="how" maxlength="1200">'+h(g.how)+'</textarea>'+
-   '<label for="g4">How points are scored in this game</label><textarea id="g4" name="scoring" maxlength="500" placeholder="Example: 1 point for every right answer">'+h(g.scoring)+'</textarea>'+
-   '<label for="g5">Who wins</label><select id="g5" name="mode">'+opt('high','Highest score wins',g.mode)+opt('low','Lowest score wins',g.mode)+opt('place','I’ll just enter 1st, 2nd, 3rd…',g.mode)+'</select>'+
-   '<label for="g6">Cup Points</label><select id="g6" name="x">'+opt(1,'Normal, 100 for 1st',g.x)+opt(2,'Double points, 200 for 1st',g.x)+'</select>'+
+   '<label for="g3">How it’s played</label><textarea id="g3" name="how" maxlength="1200" placeholder="Type the rules, or take a picture of them below">'+h(g.how)+'</textarea><div id="rules">'+rulesBox()+'</div>'+
+   '<label for="g4">How you keep score in this game</label><textarea id="g4" name="scoring" maxlength="500" placeholder="Example: 1 point for every right answer">'+h(g.scoring)+'</textarea>'+
+   '<label for="g5">How do you know who won?</label><select id="g5" name="mode">'+opt('high','Highest score wins',g.mode)+opt('low','Lowest score wins',g.mode)+opt('win','Some couples win, the rest lose',g.mode)+opt('place','I’ll enter 1st, 2nd, 3rd…',g.mode)+'</select>'+
+   '<label for="g6">Cup Points</label><select id="g6" name="x">'+opt(1,'Same as every other game',g.x)+opt(2,'Double, for a big finale',g.x)+'</select><p class="soft small">The app keeps this fair for you. Whatever the score is, 1st gets 100, then 80, 65, 53 and down. Couples who tie or win together split the points for those places, so no game is worth more than another.</p>'+
    '<div class="btns"><button class="b">Save game</button>'+CANCEL+(isNew?'':'<button type="button" class="b alt" data-do="delgame" data-id="'+g.id+'">Remove game</button>')+'</div></form>');
 }
+var WL=['0','1',''], WLT=['Lost','Won','Didn’t play'];
 function scoreForm(g){
-  sheet('<h1>'+h(g.name)+'</h1><p>'+(g.mode==='place'?'Enter each couple’s finish: 1 for first, 2 for second. Give tied couples the same number.':'Enter each couple’s score from the game. '+(g.mode==='high'?'Highest':'Lowest')+' wins.')+' Leave it blank if they didn’t play.</p><form data-form="scores" data-id="'+g.id+'">'+
-   S.couples.map(function(c){var v=g.scores[c.id];return '<div class="row"><label class="grow" style="margin:0" for="s_'+c.id+'">'+h(c.team)+'</label><input class="score" id="s_'+c.id+'" name="'+c.id+'" inputmode="decimal" autocomplete="off" value="'+(v==null?'':v)+'"></div>';}).join('')+
+  sheet('<h1>'+h(g.name)+'</h1><p>'+(g.mode==='win'?'Tap a couple once if they won. Tap again if they didn’t play.':g.mode==='place'?'Enter each couple’s finish: 1 for first, 2 for second. Give tied couples the same number.':'Enter each couple’s score from the game. '+(g.mode==='high'?'Highest':'Lowest')+' wins.')+(g.mode==='win'?'':' Leave it blank if they didn’t play.')+'</p><form data-form="scores" data-id="'+g.id+'">'+
+   S.couples.map(function(c){var v=g.scores[c.id]; if(g.mode==='win'){ var st=v===1?1:g.done&&v==null?2:0; return '<div class="row"><div class="grow team" style="padding-left:8px">'+h(c.team)+'</div><button type="button" class="b '+(st===1?'on':'alt')+'" data-do="wl">'+WLT[st]+'</button><input type="hidden" name="'+c.id+'" value="'+WL[st]+'"></div>'; } return '<div class="row"><label class="grow" style="margin:0" for="s_'+c.id+'">'+h(c.team)+'</label><input class="score" id="s_'+c.id+'" name="'+c.id+'" inputmode="decimal" autocomplete="off" value="'+(v==null?'':v)+'"></div>';}).join('')+
    (S.couples.length?'':'<p>No couples have signed up yet.</p>')+'<div class="btns"><button class="b">Save scores</button>'+CANCEL+'</div></form>');
 }
 function byId(a,id){return a.filter(function(x){return x.id===id;})[0];}
@@ -438,6 +475,14 @@ document.addEventListener('click',function(e){
     case 'shift': b.disabled=true; call('shift',{min:15},function(){toast('Moved back 15 minutes.');},free); break;
     case 'couple': var c=id?byId(S.couples,id):{}; sheet('<h1>'+(id?'Edit couple':'Add a couple')+'</h1>'+coupleForm(id?'couple':'add',c,'Save')+(id?'<p><button class="b alt" data-do="delcouple" data-id="'+id+'">Remove couple</button></p>':'')); break;
     case 'pick': var q=pick||S.split; pick={places:Math.min(q.places,Math.max(1,S.couples.length-1)),style:q.style}; pick[b.dataset.kind]=b.dataset.kind==='places'?+b.dataset.val:b.dataset.val; if(b.dataset.kind==='style') pick.places=q.places; draw(); break;
+    case 'amounts': amt=payouts(S.couples.length,S.split); if(!amt.length||S.couples.length<2&&!S.split.amounts) amt=[null,null,null]; amountForm(); break;
+    case 'addplace': amt.push(null); amountForm(); $('sheet').scrollTop=9999; break;
+    case 'dropplace': amt.pop(); amountForm(); $('sheet').scrollTop=9999; break;
+    case 'fillsug': amt=payouts(S.couples.length,{places:amt.length,style:'standard'}); amountForm(); break;
+    case 'suggested': pick={places:Math.min(5,Math.max(1,S.couples.length-1)),style:'standard'}; if(S.couples.length<2){ pick=null; b.disabled=true; call('setSplit',DEFAULT_SPLIT,null,free); } else draw(); break;
+    case 'droprules': gpic=null; $('rules').innerHTML=rulesBox(); break;
+    case 'rules': openRules(id); break;
+    case 'wl': var wi=b.nextSibling, st=(WL.indexOf(wi.value)+1)%3; wi.value=WL[st]; b.textContent=WLT[st]; b.className='b '+(st===1?'on':'alt'); break;
     case 'unpick': pick=null; draw(); break;
     case 'savesplit': b.disabled=true; call('setSplit',pick,function(){pick=null;draw();toast('Payouts updated on everyone’s phone.');},free); break;
     case 'delcouple': sure(b,'Tap again to remove them and their scores',function(){call('removeCouple',{id:id},closeSheet,free);}); break;
@@ -456,13 +501,16 @@ document.addEventListener('submit',function(e){
   var free=function(){b.disabled=false;b.textContent=txt;}, txt=b.textContent;
   if(k==='name'){ if(!d.name){ return; } myName=d.name.replace(/\s+/g,' '); try{localStorage.setItem('cupName',myName);}catch(x){} pickPartner(); return; }
   if(k==='signup'){ d.names=myName+(d.partner?' and '+d.partner:''); }
+  if(k==='amounts'){ var bad2=amt.some(function(v){ return !isFinite(Number(String(v==null?'':v).replace(/[$,\s]/g,''))); }); if(bad2){ toast('Payouts have to be dollar amounts.'); return; }
+    var am=readAmt(); while(am.length>1&&!am[am.length-1]) am.pop(); if(!sum(am)){ toast('Type at least one amount.'); return; } pick=null; d={places:Math.min(6,am.length),style:'standard',amounts:am}; }
+  if(k==='scores'&&byId(S.games,id).mode==='win'&&Object.keys(d).length&&!Object.keys(d).some(function(n){return d[n]==='1';})){ toast('Tap the couples who won first.'); return; }
   if(k==='scores'){ var s={},bad='';
     Object.keys(d).forEach(function(n){ var v=d[n].replace(/,/g,''); if(v!==''&&!isFinite(v)) bad=team(n); s[n]=v; });
     if(bad){ toast('Scores have to be numbers. Check '+bad+'.'); return; } d={scores:s}; }
-  if(k==='game'){ var p=d.time.split(':'); d.t=+p[0]*60+ +p[1]+(+p[0]<12?1440:0); }
+  if(k==='game'){ if(gbusy){ toast('Hang on, the picture is still saving.'); return; } d.pic=gpic; var p=d.time.split(':'); d.t=+p[0]*60+ +p[1]+(+p[0]<12?1440:0); }
   if(id) d.id=id;
   b.disabled=true; b.textContent='Saving…';
-  call({signup:'signup',add:'signup',couple:'editCouple',game:'saveGame',scores:'saveScores'}[k],d,function(r){
+  call({signup:'signup',add:'signup',couple:'editCouple',game:'saveGame',scores:'saveScores',amounts:'setSplit'}[k],d,function(r){
     if(k==='signup') setMe(r.newId); else closeSheet();
   },free);
 });
