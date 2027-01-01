@@ -182,6 +182,7 @@ function byTime(a,b){ return a.t-b.t || (a.name<b.name?-1:1); }
 var BOOT = {exec:'https://script.google.com/macros/s/AKfycbwQU-KKzF_WzPq5ZczH4EtwOPaSXHdPhgLWA4FpSO4VcZdTS2PlXKCsIkw306xBzd3DNg/exec',hostKey:(location.search.match(/[?&]host=(\w+)/)||[])[1]||'',tv:/[?&]view=tv/.test(location.search),test:/[?&]test=1/.test(location.search)}, KEY = BOOT.hostKey, TEST = !!BOOT.test, LS = TEST?'t_':'', HOST = '';
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(LS+k)||''; localStorage.setItem(LS+k,v); }catch(e){ return ''; } }
 if(TEST){ KEY=''; HOST=ls('cupTestHost')==='1'?'TEST':''; }
+else if(!KEY) KEY=ls('cupKey');
 var ALL=null, kidsOn=ls('cupKids')==='1';
 function myKey(){ return HOST||(TEST?'TESTG':''); }
 var DAY0 = Date.UTC(2026,11,31,6), MIDNIGHT = DAY0+864e5; // Central time
@@ -236,7 +237,7 @@ function setMe(id){ me=id; ls('cupMe',id); var m=mine(); if(m) league(!!m.kid); 
 // Scorekeeper PIN, chosen on the first phone that opens the scorekeeper link.
 function gate(){
   var p=ls('cupPin');
-  send(function(r){ if(r.ok){ HOST=KEY+':'+p; last=''; call('get'); } else pinSheet(r.set); },function(e){ toast(String(e&&e.message||e).replace(/^\w*Error: /,'')); pinSheet(true); },'hostCheck',{pin:p},KEY);
+  send(function(r){ if(r.ok){ HOST=KEY+':'+p; ls('cupKey',KEY); last=''; call('get'); } else pinSheet(r.set); },function(e){ toast(String(e&&e.message||e).replace(/^\w*Error: /,'')); pinSheet(true); },'hostCheck',{pin:p},KEY);
 }
 function pinSheet(set){
   sheet('<h1>'+(set?'Scorekeeper PIN':'Who’s keeping score?')+'</h1><p>'+(set?'Enter the PIN to change games, scores and money on this phone.':'Pick a PIN only you know. After this, nobody can change anything without it, even with this link.')+'</p><form data-form="pin" data-id="'+(set?'':'new')+'"><label for="pn">'+(set?'PIN':'Your new PIN, 4 to 8 numbers')+'</label><input id="pn" name="pin" type="tel" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" required autocomplete="off"><div class="btns"><button class="b full">'+(set?'Unlock':'Save my PIN')+'</button></div></form><p><button class="b alt full" data-do="close">I’m just playing</button></p>');
@@ -356,14 +357,37 @@ function art(g,pills){ var n=0; for(var i=0;i<g.id.length;i++) n=(n*31+g.id.char
 function pill(t,c){ return '<span class="pill '+(c||'')+'">'+t+'</span>'; }
 function nextCard(){
   var n=now(), open=S.games.filter(function(g){return !g.done;});
-  var live=open.filter(function(g){return g.open;}).pop(), nx=open.filter(function(g){return !g.open;})[0], o='';
+  var live=open.filter(function(g){return g.open;}).sort(byTime).pop(), nx=open.filter(function(g){return !g.open;})[0], o='';
   if(live) o+=art(live,pill('Playing now','live'))+(live.pic&&!tvOn?rulesImg(live):'')+(live.how&&!tvOn?'<div class="card how"><div class="pre" style="margin:0">'+h(live.how)+'</div></div>':'');
   if(nx) o+=art(nx,pill('Next at '+clockTime(nx.t),live?'':'live')+'<span class="pill done" data-until="'+startMs(nx)+'"></span>');
   return o;
 }
+// Deidra's paper sheet, read from her photo. Loaded only when the scorekeeper taps the button.
+var PAPER={order:['Nick & Deidra','Kenny & Annalea','Chris & Angela','Otis & Tracy','Byron & Kelly','Danielle & Mike','Lamont & Kelly','Ken & Carla','Asa & Kamesha'],
+  games:{'Color Stack':[10.64,10.46,17.4,20.05,17.18,12.03,12.67,18.16,21.97],'Bean Bag Toss':[0,1,3,1,3,1,1,1,2],'Tennis Ball Necking':[25,0,10,0,40,25,60,0,35]},
+  out:['Daymon & Heather','DeAndre & Amber'],next:'Dice - Cup Snatch'};
+function named(a,n){ return a.filter(function(x){return !x.kid&&slug(x.team||x.name)===slug(n);})[0]; }
+function paperTodo(){ return Object.keys(PAPER.games).filter(function(n){ var g=named(ALL.games,n); return g&&!g.done; }); }
+function paperCard(){ return HOST&&!TEST&&!kidsOn&&paperTodo().length?'<div class="card"><b>Scores from your paper sheet</b><p class="soft" style="margin:4px 0 0">'+paperTodo().length+' games are ready to load. Check them first, then save with one tap.</p><div class="btns"><button class="b full" data-do="paper">Check and load scores</button></div></div>':''; }
+function paperSheet(){
+  var t=paperTodo();
+  sheet('<h1>Your paper sheet</h1><p class="soft">Check these against your paper. You can change any score afterward with Fix scores.</p>'+t.map(function(n){return '<div class="card"><b>'+h(n)+'</b><table>'+PAPER.order.map(function(c,i){return '<tr><td>'+h(c)+'</td><td>'+PAPER.games[n][i]+'</td></tr>';}).join('')+'</table></div>';}).join('')+
+    '<p>This also takes off the two crossed-out couples ('+h(PAPER.out.join(' and '))+'), marks the other nine as paid, and starts '+h(PAPER.next)+'.</p><p id="pstat" role="status"></p><div class="btns"><button class="b" data-do="papersave">Save all of this</button>'+CANCEL+'</div>');
+}
+function paperSave(b){
+  var jobs=[], cs=ALL.couples;
+  paperTodo().forEach(function(n){ var sc={}; PAPER.order.forEach(function(c,i){ var x=named(cs,c); if(x) sc[x.id]=PAPER.games[n][i]; }); jobs.push(['saveScores',{id:named(ALL.games,n).id,scores:sc},n]); });
+  var nx=named(ALL.games,PAPER.next); if(nx&&!nx.open&&!nx.done) jobs.push(['start',{id:nx.id,on:true},'starting '+PAPER.next]);
+  PAPER.out.forEach(function(n){ var x=named(cs,n); if(x) jobs.push(['removeCouple',{id:x.id},n]); });
+  PAPER.order.forEach(function(n){ var x=named(cs,n); if(x&&!x.paid) jobs.push(['editCouple',{id:x.id,paid:true},n+' paid']); });
+  var i=0; b.disabled=true;
+  (function next(){ if(i>=jobs.length){ closeSheet(); tab='board'; last=''; call('get'); toast('All loaded. Standings are up to date.'); return; }
+    var j=jobs[i++]; if($('pstat')) $('pstat').textContent='Saving '+i+' of '+jobs.length+'…';
+    call(j[0],j[1],next,function(){ b.disabled=false; if($('pstat')) $('pstat').textContent='Stopped at '+j[2]+'. Tap save again to finish.'; }); })();
+}
 function board(){
   var rows=standings(S), any=S.games.some(function(g){return g.done;}), left=S.games.some(function(g){return !g.done;});
-  var o=nextCard(), m=rows.filter(function(r){return r.c.id===me;})[0];
+  var o=paperCard()+nextCard(), m=rows.filter(function(r){return r.c.id===me;})[0];
   if(m&&any){ var i=rows.indexOf(m), up=rows.slice(0,i).filter(function(r){return r.rank<m.rank;}).pop();
     var gap=up?Math.round((up.pts-m.pts)*10)/10:0;
     o+='<p>You are <b>'+(m.shared?'tied for ':'in ')+ord(m.rank)+'</b> with '+pts(m.pts)+' points'+(up?(gap?', '+pts(gap)+' behind '+h(up.c.team):', level with '+h(up.c.team)+' on points'):'')+'.</p>'; }
@@ -385,6 +409,7 @@ function rulesFor(g){
 function namesOf(c){ var f=function(v){return String(v||'').toLowerCase().replace(/\band\b/g,'').replace(/[^a-z0-9]/g,'');}; return f(c.names)===f(c.team)?'':c.names; }
 function games(){
   var o='<h2 style="margin-top:0">Games</h2>';
+  o+=paperCard();
   if(HOST) o+='<div class="card"><b>Running the games?</b><p class="soft" style="margin:4px 0 0">'+(seeAll?'This phone shows every game and its rules. Guests see nothing until you tap Start game.':'Names and rules are hidden on this phone too, so you can play without spoilers.')+'</p><div class="btns"><button class="b alt full" data-do="see">'+(seeAll?'Hide games on this phone':'Show games on this phone')+'</button></div></div>';
   if(HOST) o+='<div class="btns" style="margin:0 0 14px"><button class="b" data-do="game">Add a game</button>'+(kidsOn&&ALL.games.some(function(g){return !g.kid;})?'<button class="b alt" data-do="copylist">Copy a couples game</button>':'')+(S.games.some(function(g){return !g.done;})?'<button class="b alt" data-do="shift">Push unplayed games back 15 min</button>':'')+'</div>';
   if(!S.games.length) return o+'<p class="soft">'+(HOST?'No games yet. Add the first one and everyone’s phone will show it.':'The scorekeeper is still setting the lineup. Games will show up here.')+'</p>';
@@ -498,6 +523,8 @@ document.addEventListener('click',function(e){
     case 'signin': if(S) signIn(); break;
     case 'close': closeSheet(); break;
     case 'iam': setMe(id); break;
+    case 'paper': paperSheet(); break;
+    case 'papersave': paperSave(b); break;
     case 'kidlist': kidList(); break;
     case 'grown': league(false); draw(); signIn(); break;
     case 'league': league(!!id); draw(); break;
@@ -505,7 +532,7 @@ document.addEventListener('click',function(e){
     case 'copygame': var o=byId(ALL.games,id); gameForm({name:o.name,how:o.how,scoring:o.scoring,mode:o.mode,pic:o.pic,x:1}); break;
     case 'testview': HOST=HOST?'':'TEST'; ls('cupTestHost',HOST?'1':''); tab='board'; last=''; call('get'); break;
     case 'testreset': b.disabled=true; call('resetTest',{},function(){toast('Practice copy reset.');},free); break;
-    case 'lockme': ls('cupPin',''); HOST=''; tab='board'; last=''; call('get'); toast('Locked. You’ll need the PIN to change anything.'); break;
+    case 'lockme': ls('cupPin',''); ls('cupKey',''); HOST=''; tab='board'; last=''; call('get'); toast('Locked. You’ll need the PIN to change anything.'); break;
     case 'game': gameForm(id?byId(S.games,id):{}); break;
     case 'scores': scoreForm(byId(S.games,id)); break;
     case 'paid': b.disabled=true; call('editCouple',{id:id,paid:!byId(S.couples,id).paid},null,free); break;
@@ -538,7 +565,7 @@ document.addEventListener('submit',function(e){
   var f=e.target, k=f.dataset.form, id=f.dataset.id, d={}, b=f.querySelector('button.b'); 
   new FormData(f).forEach(function(v,n){d[n]=v.trim();});
   var free=function(){b.disabled=false;b.textContent=txt;}, txt=b.textContent;
-  if(k==='pin'){ b.disabled=true; send(function(x){ b.disabled=false; if(!x.ok){ toast('That PIN isn’t right.'); pinSheet(x.set); return; } ls('cupPin',d.pin); HOST=KEY+':'+d.pin; closeSheet(); last=''; call('get'); toast('You’re the scorekeeper on this phone.'); },function(e){ b.disabled=false; toast(String(e&&e.message||e).replace(/^\w*Error: /,'')); },'hostCheck',{pin:d.pin,create:id==='new'},KEY); return; }
+  if(k==='pin'){ b.disabled=true; send(function(x){ b.disabled=false; if(!x.ok){ toast('That PIN isn’t right.'); pinSheet(x.set); return; } ls('cupPin',d.pin); ls('cupKey',KEY); HOST=KEY+':'+d.pin; closeSheet(); last=''; call('get'); toast('You’re the scorekeeper on this phone.'); },function(e){ b.disabled=false; toast(String(e&&e.message||e).replace(/^\w*Error: /,'')); },'hostCheck',{pin:d.pin,create:id==='new'},KEY); return; }
   if(k==='add'||k==='game') d.kid=kidsOn;
   if(k==='amounts'){ var bad2=amt.some(function(v){ return !isFinite(Number(String(v==null?'':v).replace(/[$,\s]/g,''))); }); if(bad2){ toast('Payouts have to be dollar amounts.'); return; }
     var am=readAmt(); while(am.length>1&&!am[am.length-1]) am.pop(); if(!sum(am)){ toast('Type at least one amount.'); return; } pick=null; d={places:Math.min(6,am.length),style:'standard',amounts:am,kid:kidsOn}; }
