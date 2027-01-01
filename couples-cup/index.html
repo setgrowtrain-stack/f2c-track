@@ -97,13 +97,26 @@ table{border-collapse:collapse;width:100%}td{padding:10px 0;border-bottom:1px so
 #tv .pol{background:linear-gradient(180deg,var(--card2),var(--card));border-radius:3.4vh;overflow:hidden;box-shadow:var(--lift);display:flex;flex-direction:column;min-height:0;text-align:center}#tv .pol img{flex:1;min-height:0;width:100%;object-fit:cover;background:#2a2247;border-radius:0 0 3.4vh 3.4vh}#tv .pol .num{font-size:3.2vh;padding:2vh;order:-1}
 @media(max-width:760px){#tv,#tv.pics{display:block;overflow:auto}#tv .side{gap:12px;margin-bottom:12px}#tv .list{display:block}#tv .row{margin-bottom:8px;padding:8px 12px}#tv .pol{height:60vh}}
 @media(prefers-reduced-motion:reduce){.bit{display:none}*{transition:none!important;animation:none!important}}
+.seg{display:flex;gap:4px;margin-top:14px;padding:5px;border-radius:22px;background:rgba(12,8,30,.34)}.seg button{all:unset;flex:1;text-align:center;cursor:pointer;padding:11px 4px;border-radius:17px;font-weight:600}.seg button[aria-pressed=true]{background:#fff;color:var(--ink)}.seg button:focus-visible{outline:3px solid #fff}
+#test{background:#ffcf5c;color:var(--ink);padding:12px 18px;text-align:center;font-weight:500}#test button{all:unset;cursor:pointer;text-decoration:underline;font-weight:600;margin:6px 8px 0;padding:4px}
+body.kids{--base:#0c3148;--panel:#124a66;--card:#1b6482;--card2:#227697;--coral:#ffd23f;--orange:#9be564;--soft:#c9e6f1}
+body.kids .card,body.kids .pickme.row,body.kids .row:not(.mine){background:linear-gradient(180deg,#1b6482,#17566f)}body.kids .clock{background:var(--topo) center/420px,linear-gradient(135deg,#1a7f95,#155a86)}body.kids .ring{background:radial-gradient(closest-side,#176a86 81%,transparent 83%),conic-gradient(#9be564,#ffd23f var(--p),rgba(255,255,255,.16) 0)}
+body.kids nav{background:rgba(18,74,102,.93)}body.kids .b:not(.alt):not(.on):not(.warn),body.kids nav .cam i{background:linear-gradient(135deg,#ffd23f,#9be564);box-shadow:none}body.kids .beam{background:radial-gradient(closest-side,rgba(60,200,210,.42),transparent)}body.kids input,body.kids textarea,body.kids select{background:#0d3a54;border-color:#4a95b3}body.kids input::placeholder,body.kids textarea::placeholder{color:#a8cfdf}
+body.kids #sheet{background:radial-gradient(90% 50% at 50% 0,#1d8aa0,transparent),var(--base)}body.kids #tv{background:radial-gradient(70% 80% at 0 0,#1d8aa0,transparent),radial-gradient(60% 80% at 100% 100%,#3c7a3a,transparent),var(--base)}
+.clock,body.kids .clock{background:linear-gradient(90deg,rgba(20,10,44,.42),rgba(20,10,44,0) 75%),var(--topo) center/420px,var(--cg);padding:16px 10px 0 20px;align-items:flex-end;overflow:hidden}
+.clock .ct{color:#fff;padding-bottom:16px;min-width:0}.clock .ct span,.clock .ct em{display:block;font-style:normal;font-size:14px}.clock .ct strong{display:block;font-weight:600;font-size:21px;line-height:1.15}.clock .ct b{font-size:33px}
+.lm{flex:none;width:132px}.lm svg,.wc svg,.lmbig svg{display:block;width:100%;overflow:visible}
+.world{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.wc{border-radius:22px;padding:14px 14px 12px;background:linear-gradient(180deg,rgba(20,12,44,0) 30%,rgba(20,12,44,.5)),var(--g);font-size:14px}.wc svg{width:76%;margin:0 auto 10px}.wc b{display:block;font-size:16px;line-height:1.2}.wc.nx{box-shadow:0 0 0 3px #fff}.wc.past{opacity:.72}
+.lmbig{width:min(70vw,60vh);margin:18px 0 4px;position:relative;animation:pop .7s cubic-bezier(.2,1.5,.4,1) both}
+#tv .clock{padding:2vh 1vh 0 2.4vh}#tv .clock .ct{padding-bottom:1.8vh}#tv .clock .ct span,#tv .clock .ct em{font-size:2vh}#tv .clock .ct strong{font-size:3vh}#tv .clock .ct b{font-size:4.2vh}#tv .lm{width:16vh}
 [hidden]{display:none!important}
 </style>
 </head>
 <body data-tab="board">
 <div class="beam"></div><div class="beam"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><radialGradient id="shine" cx=".32" cy=".2" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset=".42" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#14062e" stop-opacity=".42"/></radialGradient><linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a8"/><stop offset="1" stop-color="#f2a900"/></linearGradient></defs></svg>
-<header class="head"><div class="wrap"><div class="top"><div id="mylook"></div><div class="t"><h1>New Year's Eve Couples Cup 2026</h1><div class="me" id="me"></div></div></div><div class="clock" data-clock role="timer" aria-label="Countdown to midnight"></div></div></header>
+<div id="test" hidden></div>
+<header class="head"><div class="wrap"><div class="top"><div id="mylook"></div><div class="t"><h1 id="ttl">New Year's Eve Couples Cup 2026</h1><div class="me" id="me"></div></div></div><div class="clock" data-clock role="timer" aria-label="Countdown to midnight"></div><div id="lg"></div></div></header>
 <main class="wrap" id="main"><p class="soft">Loading the scoreboard…</p></main>
 <nav id="nav"></nav>
 <div id="tv" hidden></div><div id="sheet" hidden></div><div id="view" hidden></div><div id="win" role="status" hidden></div><div id="ny" hidden></div><div id="toast" role="status" hidden></div>
@@ -112,12 +125,12 @@ table{border-collapse:collapse;width:100%}td{padding:10px 0;border-bottom:1px so
 var ENTRY = 30;
 var POINTS = [100,80,65,53,43,35,28,22,17,13,10,8,6,5,4,3,2];
 function pointsFor(place){ return POINTS[place-1] || 1; }
-var DEFAULT_SPLIT = {places:5, style:'standard'};
+var DEFAULT_SPLIT = {places:5, style:'standard'}, KID_SPLIT = {places:3, style:'standard'};
 var STEP = {even:.8, standard:.63, top:.42};
 // Last paid place gets its entry back. Every paid place gets its entry back plus a share of the rest.
 // Whole $5 bills when that keeps every place above the next, otherwise whole dollars.
 function payouts(n, split){
-  split = split || DEFAULT_SPLIT;
+  split = split || (ENTRY===5 ? KID_SPLIT : DEFAULT_SPLIT);
   if(split.amounts) return split.amounts.slice();
   if(!n) return [];
   var paid = Math.min(split.places, Math.max(1,n-1)), pot = n*ENTRY, extra = pot-paid*ENTRY;
@@ -166,10 +179,14 @@ function standings(st){
 }
 function byTime(a,b){ return a.t-b.t || (a.name<b.name?-1:1); }
 /*END*/
-var BOOT = {exec:'https://script.google.com/macros/s/AKfycbwQU-KKzF_WzPq5ZczH4EtwOPaSXHdPhgLWA4FpSO4VcZdTS2PlXKCsIkw306xBzd3DNg/exec',hostKey:(location.search.match(/[?&]host=(\w+)/)||[])[1]||'',tv:/[?&]view=tv/.test(location.search)}, HOST = BOOT.hostKey;
+var BOOT = {exec:'https://script.google.com/macros/s/AKfycbwQU-KKzF_WzPq5ZczH4EtwOPaSXHdPhgLWA4FpSO4VcZdTS2PlXKCsIkw306xBzd3DNg/exec',hostKey:(location.search.match(/[?&]host=(\w+)/)||[])[1]||'',tv:/[?&]view=tv/.test(location.search),test:/[?&]test=1/.test(location.search)}, KEY = BOOT.hostKey, TEST = !!BOOT.test, LS = TEST?'t_':'', HOST = '';
+function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(LS+k)||''; localStorage.setItem(LS+k,v); }catch(e){ return ''; } }
+if(TEST){ KEY=''; HOST=ls('cupTestHost')==='1'?'TEST':''; }
+var ALL=null, kidsOn=ls('cupKids')==='1';
+function myKey(){ return HOST||(TEST?'TESTG':''); }
 var DAY0 = Date.UTC(2026,11,31,6), MIDNIGHT = DAY0+864e5; // Central time
 var S=null, last='', tab='board', me='', offset=0, bestTrip=1e9, pick=null, nyClosed=false, askedOnce=false;
-try{ me=localStorage.getItem('cupMe')||''; }catch(e){}
+me=ls('cupMe');
 function $(i){return document.getElementById(i);}
 function h(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
 function now(){ return Date.now()+offset; }
@@ -179,9 +196,10 @@ function ord(n){ var v=n%100; return n+(['th','st','nd','rd'][(v-20)%10]||['th',
 function clockTime(t){ var m=((t%1440)+1440)%1440,H=Math.floor(m/60); return (H%12||12)+':'+('0'+m%60).slice(-2)+(H<12?' AM':' PM'); }
 function startMs(g){ return DAY0+g.t*6e4; }
 function toast(m){ $('toast').textContent=m; $('toast').hidden=false; clearTimeout(toast.t); toast.t=setTimeout(function(){$('toast').hidden=true;},4500); }
-function send(ok,bad,action,data){
-  if(!BOOT.exec) return google.script.run.withSuccessHandler(ok).withFailureHandler(bad).api(action,data,HOST);
-  fetch(BOOT.exec,{method:'POST',credentials:'omit',body:JSON.stringify({action:action,data:data,key:HOST})})
+function send(ok,bad,action,data,k){
+  k=k===undefined?myKey():k;
+  if(!BOOT.exec) return google.script.run.withSuccessHandler(ok).withFailureHandler(bad).api(action,data,k);
+  fetch(BOOT.exec,{method:'POST',credentials:'omit',body:JSON.stringify({action:action,data:data,key:k})})
     .then(function(r){return r.json();},function(){throw new Error('No connection. Check your internet and try again.');})
     .then(function(j){ if(j.error) bad(new Error(j.error)); else ok(j.ok); }).catch(bad);
 }
@@ -194,24 +212,42 @@ function call(action,data,ok,fail){
     if(fail) fail(); if(action!=='get') toast(String(e&&e.message||e).replace(/^\w*Error: /,'')); else if(!S) $('main').innerHTML='<p>Could not reach the scoreboard. Trying again…</p>';
   },action,data||{});
 }
-function take(r){
-  S={couples:r.couples,games:r.games.sort(byTime),split:r.split||DEFAULT_SPLIT,photos:r.photos||null};
-  var j=JSON.stringify(S), prev=take.done, done={}; S.games.forEach(function(g){ if(g.done) done[g.id]=1; }); take.done=done;
-  var np=(S.photos||[]).length; if(np>(take.n||0)) picIx=0; take.n=np;
-  if(j!==last){ last=j; draw(); }
-  if(prev) S.games.forEach(function(g){ if(g.done&&!prev[g.id]) winner(g); });
-  if(!askedOnce){ askedOnce=true; if(!HOST && !tvOn && !mine()) signIn(); }
+function view(){
+  ENTRY=kidsOn?5:30; var f=function(x){return !!x.kid===kidsOn;};
+  S={couples:ALL.couples.filter(f),games:ALL.games.filter(f),split:kidsOn?ALL.ksplit||KID_SPLIT:ALL.split||DEFAULT_SPLIT,photos:ALL.photos};
+  document.body.classList.toggle('kids',kidsOn);
 }
-function mine(){ return S && S.couples.filter(function(c){return c.id===me;})[0]; }
-function setMe(id){ me=id; try{localStorage.setItem('cupMe',id);}catch(e){} closeSheet(); draw(); }
-
+function league(on){ kidsOn=on; ls('cupKids',on?'1':''); pick=null; view(); }
+function slug(v){ return String(v||'').toLowerCase().replace(/[^a-z0-9]/g,''); }
+function take(r){
+  ALL={couples:r.couples,games:r.games.sort(byTime),split:r.split||null,ksplit:r.ksplit||null,photos:r.photos||null}; view();
+  var j=JSON.stringify(ALL), prev=take.done, done={}; ALL.games.forEach(function(g){ if(g.done) done[g.id]=1; }); take.done=done;
+  var np=(ALL.photos||[]).length; if(np>(take.n||0)) picIx=0; take.n=np;
+  if(!askedOnce){ askedOnce=true;
+    var want=(location.search.match(/[?&]team=([\w-]+)/)||[])[1], hit=want&&ALL.couples.filter(function(c){return slug(c.team)===slug(want);})[0];
+    if(hit){ me=hit.id; ls('cupMe',me); }
+    if(KEY&&!tvOn) gate(); else if(!tvOn && !mine() && !HOST) signIn();
+  }
+  if(j!==last){ last=j; draw(); }
+  if(prev) ALL.games.forEach(function(g){ if(g.done&&!prev[g.id]&&!!g.kid===kidsOn) winner(g); });
+}
+function mine(){ return ALL && byId(ALL.couples,me); }
+function setMe(id){ me=id; ls('cupMe',id); var m=mine(); if(m) league(!!m.kid); closeSheet(); draw(); }
+// Scorekeeper PIN, chosen on the first phone that opens the scorekeeper link.
+function gate(){
+  var p=ls('cupPin');
+  send(function(r){ if(r.ok){ HOST=KEY+':'+p; last=''; call('get'); } else pinSheet(r.set); },function(e){ toast(String(e&&e.message||e).replace(/^\w*Error: /,'')); pinSheet(true); },'hostCheck',{pin:p},KEY);
+}
+function pinSheet(set){
+  sheet('<h1>'+(set?'Scorekeeper PIN':'Who’s keeping score?')+'</h1><p>'+(set?'Enter the PIN to change games, scores and money on this phone.':'Pick a PIN only you know. After this, nobody can change anything without it, even with this link.')+'</p><form data-form="pin" data-id="'+(set?'':'new')+'"><label for="pn">'+(set?'PIN':'Your new PIN, 4 to 8 numbers')+'</label><input id="pn" name="pin" type="tel" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" required autocomplete="off"><div class="btns"><button class="b full">'+(set?'Unlock':'Save my PIN')+'</button></div></form><p><button class="b alt full" data-do="close">I’m just playing</button></p>');
+}
+function K(t){ return kidsOn ? t.replace(/(^|[^"\w])([cC])ouple(s?)(?![\w"])/g,function(x,a,b,c){return a+(b==='c'?'k':'K')+'id'+c;}) : t; }
 var ICON={board:'M7 4h10v5a5 5 0 0 1-10 0zM7 5H4v1a4 4 0 0 0 3 4M17 5h3v1a4 4 0 0 1-3 4M12 14v4M8 20h8',games:'M7 7h10a5 5 0 0 1 5 5v1a4 4 0 0 1-7 2.6H9A4 4 0 0 1 2 13v-1a5 5 0 0 1 5-5zM8 10v4M6 12h4M15.5 11h.01M18 13h.01',photos:'M4 8h3l2-3h6l2 3h3v11H4zM12 16.500a3.300 3.300 0 1 0 0-6.600 3.300 3.300 0 0 0 0 6.600z',pot:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15 8.500c-.6-1-1.700-1.300-3-1.300-1.700 0-3 .8-3 2.300 0 3.200 6 1.600 6 4.800 0 1.600-1.400 2.500-3 2.500s-2.600-.6-3.200-1.600M12 5.500v13',host:'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.200a2.200 2.200 0 1 0 0-4.400 2.200 2.200 0 0 0 0 4.400zM9 19.200a2.200 2.200 0 1 0 0-4.400 2.200 2.200 0 0 0 0 4.400z'};
-var myName=''; try{ myName=localStorage.getItem('cupName')||''; }catch(e){}
 var picIx=0, TH={}, asked={}, uploading='', viewing='';
 function winner(g){
-  var top=gameResults(g,S.couples).filter(function(x){return x.place===1;}); if(!top.length || !$('ny').hidden) return;
+  var top=gameResults(g,ALL.couples).filter(function(x){return x.place===1;}); if(!top.length || !$('ny').hidden) return;
   setTimeout(function(){ if(!$('sheet').hidden) return;
-    var c=byId(S.couples,top[0].id); if(!c) return;
+    var c=byId(ALL.couples,top[0].id); if(!c) return;
     $('win').innerHTML=confetti()+'<div class="num big" style="position:relative">'+h(g.name)+' goes to</div>'+avatar(c,true)+'<div class="num who">'+top.map(function(x){return h(team(x.id));}).join(' and ')+'</div><div class="num big" style="position:relative">+'+pts(top[0].pts)+' points</div>';
     $('win').hidden=false; clearTimeout(winner.t); winner.t=setTimeout(function(){$('win').hidden=true;},7000);
   },400);
@@ -233,7 +269,7 @@ function photoWall(){
   var l=pics(); setTimeout(function(){loadThumbs(l.map(function(p){return p.id;}));});
   return '<h2 style="margin-top:0">Party photos</h2>'+(uploading?'<div class="b full" style="text-align:center" role="status">'+uploading+'</div>':'<input id="cam" type="file" accept="image/*" capture="environment"><label class="b full" for="cam">Take a picture</label><input id="pic" type="file" accept="image/*" multiple><label class="b alt full" for="pic" style="margin-top:10px">Choose from your phone</label>')+
     '<p class="soft small">Everyone at the party can see these.</p>'+
-    (l.length?'<div class="grid">'+l.map(function(p){return '<button class="ph" data-do="photo" data-id="'+p.id+'"><div class="by">'+avatar(byId(S.couples,p.by)||{id:'guest'})+'<span>'+h(who(p))+'</span><div class="soft small">'+when(p)+'</div></div>'+img(p)+'</button>';}).join('')+'</div>':'<p>No photos yet. Take the first one!</p>');
+    (l.length?'<div class="grid">'+l.map(function(p){return '<button class="ph" data-do="photo" data-id="'+p.id+'"><div class="by">'+avatar(byId(ALL.couples,p.by)||{id:'guest'})+'<span>'+h(who(p))+'</span><div class="soft small">'+when(p)+'</div></div>'+img(p)+'</button>';}).join('')+'</div>':'<p>No photos yet. Take the first one!</p>');
 }
 function shrink(file,max,limit){ return new Promise(function(ok,bad){
   var u=URL.createObjectURL(file), im=new Image(); im.onerror=function(){ URL.revokeObjectURL(u); bad(new Error('That file is not a photo this phone can open.')); };
@@ -279,7 +315,7 @@ function avatar(c, hat){
     var eye=function(cx,r){ return '<circle cx="'+cx+'" cy="17" r="'+r+'" fill="#fff"/><circle cx="'+(cx+look*1.2)+'" cy="17.5" r="'+r*.52+'" fill="#14112b"/><circle cx="'+(cx+look*1.2+.9)+'" cy="16.3" r="'+r*.18+'" fill="#fff"/>'; };
     return '<g transform="translate('+x+' 14)"><ellipse cx="20" cy="38.5" rx="14" ry="2" fill="#0a0630" opacity=".28"/><g class="p"><path d="'+b+'" fill="'+c1+'"/><path d="'+b+'" fill="url(#shine)"/>'+(e===0?eye(20,6):eye(14.5,4.4)+eye(25.5,4.4))+
       '<path d="'+MOUTH[m]+'" fill="'+(m===1?'#4a1030':'none')+'" stroke="#14112b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'+top+'</g></g>'; }
-  return '<svg class="av" viewBox="0 0 70 56" aria-hidden="true">'+one(0,0)+one(1,29)+'</svg>';
+  return '<svg class="av" viewBox="0 0 70 56" aria-hidden="true">'+(c.kid?one(0,15):one(0,0)+one(1,29))+'</svg>';
 }
 // When the order changes, rows slide to their new spot.
 function slide(paint){
@@ -296,21 +332,23 @@ function teamRow(r,any){
 }
 function tv(){
   var rows=standings(S), any=S.games.some(function(g){return g.done;}), n=rows.length, cols=n>10?2:1, per=Math.max(Math.ceil(n/cols),6);
-  return '<div class="side"><h1>New Year\'s Eve Couples Cup 2026</h1><div class="clock" data-clock></div>'+nextCard()+
-    '<div class="join">'+QR+'<div><div class="num">Scan to join</div>'+n+' couple'+(n===1?'':'s')+' in<br>$'+n*ENTRY+' pot<br><button class="b alt" data-do="tvoff">Exit big screen</button></div></div></div>'+
+  return '<div class="side"><h1>New Year\'s Eve '+(kidsOn?'Kids':'Couples')+' Cup 2026</h1><div class="clock" data-clock></div>'+nextCard()+
+    '<div class="join">'+QR+'<div><div class="num">Scan to join</div>'+n+K(' couple')+(n===1?'':'s')+' in<br>$'+n*ENTRY+' pot<br><button class="b alt" data-do="league" data-id="'+(kidsOn?'':'1')+'">Show '+(kidsOn?'couples':'kids')+'</button> <button class="b alt" data-do="tvoff">Exit</button></div></div></div>'+
     '<div class="list" style="grid-template-rows:repeat('+per+',minmax(0,1fr));grid-template-columns:repeat('+cols+',minmax(0,1fr))">'+(n?rows.map(function(r){return teamRow(r,any);}).join(''):'<div class="num big">Grab your phone and sign up your team.</div>')+'</div>'+((S.photos||[]).length?'<div class="pol">'+tvPhoto()+'</div>':'');
 }
 function draw(){ if(S) slide(paint); }
 function paint(){
   document.body.dataset.tab=tvOn?'board':tab;
-  if($('partners')) $('partners').innerHTML=partnerList();
+  $('ttl').textContent="New Year's Eve "+(kidsOn?'Kids':'Couples')+" Cup 2026";
+  $('lg').innerHTML='<div class="seg"><button data-do="league" data-id="" aria-pressed="'+!kidsOn+'">Couples</button><button data-do="league" data-id="1" aria-pressed="'+kidsOn+'">Kids</button></div>';
+  $('test').hidden=!TEST||tvOn; if(TEST) $('test').innerHTML='Practice copy. Nothing here counts.<br><button data-do="testview">'+(HOST?'See it as a guest':'See it as the scorekeeper')+'</button>'+(HOST?'<button data-do="testreset">Start over</button>':'');
   $('tv').hidden=!tvOn; if(tvOn){ $('tv').className=(S.photos||[]).length?'pics':''; $('tv').innerHTML=tv(); tick(); return; }
   var m=mine();
-  $('me').innerHTML = m ? 'You are <b>'+h(m.team)+'</b>. <button data-do="look">New look</button> <button data-do="signin" style="margin-left:8px">Switch</button>' : '<button data-do="signin">Sign up or pick your team</button>';
-  $('mylook').innerHTML = m ? '<button class="lookbtn" data-do="look" aria-label="Get new characters">'+avatar(m)+'</button>' : '<button class="lookbtn" data-do="signin" aria-label="Sign up or pick your team">'+avatar({id:'party'})+'</button>';
+  $('me').innerHTML = m ? 'You are <b>'+h(m.team)+'</b>. <button data-do="signin">Not you?</button>' : '<button data-do="signin">Pick your team</button>';
+  $('mylook').innerHTML = '<button class="lookbtn" data-do="'+(HOST&&m?'look':'signin')+'" aria-label="'+(HOST&&m?'Get new characters':'Pick your team')+'">'+avatar(m||{id:'party'})+'</button>';
   var tabs=[['board','Standings'],['games','Games']]; if(S.photos) tabs.push(['photos','Photos']); tabs.push(['pot','Pot']); if(HOST) tabs.push(['host','Host']);
   $('nav').innerHTML=tabs.map(function(t){return '<button data-tab="'+t[0]+'"'+(t[0]==='photos'?' class="cam"':'')+' aria-current="'+(tab===t[0])+'">'+(t[0]==='photos'?'<i>':'')+'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+ICON[t[0]]+'"/></svg>'+(t[0]==='photos'?'</i>':'')+t[1]+'</button>';}).join('');
-  $('main').innerHTML={board:board,games:games,photos:photoWall,pot:pot,host:host}[tab](); tick();
+  $('main').innerHTML=(tab==='host'&&!HOST&&(tab='board'),{board:board,games:games,photos:photoWall,pot:pot,host:function(){return K(host());}}[tab]()); tick();
 }
 var GR=['#7a45ee,#d6409f','#e0506a,#5b2a86','#0f8a96,#3b3fd1','#d9603a,#8b1e6b','#2f6be6,#7430d4','#0f8560,#1c4f96'];
 function art(g,pills){ var n=0; for(var i=0;i<g.id.length;i++) n=(n*31+g.id.charCodeAt(i))>>>0;
@@ -330,15 +368,15 @@ function board(){
     var gap=up?Math.round((up.pts-m.pts)*10)/10:0;
     o+='<p>You are <b>'+(m.shared?'tied for ':'in ')+ord(m.rank)+'</b> with '+pts(m.pts)+' points'+(up?(gap?', '+pts(gap)+' behind '+h(up.c.team):', level with '+h(up.c.team)+' on points'):'')+'.</p>'; }
   o+='<h2>'+(any?(left?'Standings':'Final standings'):'Who’s in')+'</h2>';
-  if(!rows.length) return o+'<p class="soft">Nobody has signed up yet. Be the first.</p>';
+  if(!rows.length) return o+'<p class="soft">'+(kidsOn?'No kids on the list yet. The scorekeeper adds each one.':'Nobody is on the list yet.')+'</p>'+world();
   if(any&&left) o+='<p class="soft small">Dollar amounts show what each place wins if the night ended now.</p>';
   if(any&&rows.length>2){ var pod=[rows[1],rows[0],rows[2]];
     o+='<div class="podium">'+pod.map(function(r,i){ return '<div class="pod p'+[2,1,3][i]+'" data-team="'+r.c.id+'">'+avatar(r.c,r.rank===1)+'<div class="team">'+h(r.c.team)+'</div><div class="blk"><div class="pl">'+ord(r.rank)+' place</div><div class="num pts">'+pts(r.pts)+' pts</div>'+(r.cash?'<div class="cash">'+money(r.cash)+'</div>':'')+'</div></div>'; }).join('')+'</div>'; rows=rows.slice(3); }
-  return o+rows.map(function(r){ return teamRow(r,any); }).join('');
+  return o+rows.map(function(r){ return teamRow(r,any); }).join('')+world();
 }
-function team(id){ return (S.couples.filter(function(c){return c.id===id;})[0]||{}).team; }
+function team(id){ return (ALL.couples.filter(function(c){return c.id===id;})[0]||{}).team; }
 // Names and rules stay hidden until the host starts a game. A host phone shows them only after choosing to.
-var seeAll=false; try{ seeAll=localStorage.getItem('cupSee')==='1'; }catch(e){}
+var seeAll=ls('cupSee')!=='0';
 function hid(g){ return !g.open&&!g.done&&(g.secret||tvOn||!HOST||!seeAll); }
 function rulesFor(g){
   if(hid(g)) return '<p class="soft" style="margin:0">The game and its rules are secret until it starts.</p>';
@@ -348,8 +386,8 @@ function namesOf(c){ var f=function(v){return String(v||'').toLowerCase().replac
 function games(){
   var o='<h2 style="margin-top:0">Games</h2>';
   if(HOST) o+='<div class="card"><b>Running the games?</b><p class="soft" style="margin:4px 0 0">'+(seeAll?'This phone shows every game and its rules. Guests see nothing until you tap Start game.':'Names and rules are hidden on this phone too, so you can play without spoilers.')+'</p><div class="btns"><button class="b alt full" data-do="see">'+(seeAll?'Hide games on this phone':'Show games on this phone')+'</button></div></div>';
-  if(HOST) o+='<div class="btns" style="margin:0 0 14px"><button class="b" data-do="game">Add a game</button>'+(S.games.some(function(g){return !g.done;})?'<button class="b alt" data-do="shift">Push unplayed games back 15 min</button>':'')+'</div>';
-  if(!S.games.length) return o+'<p class="soft">'+(HOST?'No games yet. Add the first one and everyone’s phone will show it.':'The host is still setting the lineup. Games will show up here.')+'</p>';
+  if(HOST) o+='<div class="btns" style="margin:0 0 14px"><button class="b" data-do="game">Add a game</button>'+(kidsOn&&ALL.games.some(function(g){return !g.kid;})?'<button class="b alt" data-do="copylist">Copy a couples game</button>':'')+(S.games.some(function(g){return !g.done;})?'<button class="b alt" data-do="shift">Push unplayed games back 15 min</button>':'')+'</div>';
+  if(!S.games.length) return o+'<p class="soft">'+(HOST?'No games yet. Add the first one and everyone’s phone will show it.':'The scorekeeper is still setting the lineup. Games will show up here.')+'</p>';
   return o+S.games.map(function(g){
     var r=gameResults(g,S.couples);
     return '<div class="card">'+art(g,pill(clockTime(g.t))+(g.done?pill('Finished','done'):''))+
@@ -360,12 +398,12 @@ function games(){
 }
 function pot(){
   var n=S.couples.length, p=payouts(n,S.split);
-  return '<div class="card"><div class="soft">'+n+' couple'+(n===1?'':'s')+' at $'+ENTRY+' each</div><div class="num" style="font-size:76px;line-height:1">$'+n*ENTRY+'</div></div>'+
+  return K('<div class="card"><div class="soft">'+n+' couple'+(n===1?'':'s')+' at $'+ENTRY+' each</div><div class="num" style="font-size:76px;line-height:1">$'+n*ENTRY+'</div></div>'+
     (p.length>1?'<h2>How the pot splits</h2><div class="card"><table>'+splitRows(p)+'</table></div>':'')+
     '<h2>How points work</h2><p>Every game pays the same Cup Points, whether the game itself scores to 1 or to 1,000. Only your finish counts.</p><div class="card"><table>'+
     POINTS.slice(0,Math.max(5,Math.min(n,POINTS.length))).map(function(v,i){return '<tr><td>'+ord(i+1)+'</td><td>'+v+'</td></tr>';}).join('')+'</table></div>'+
     '<p>If couples tie in a game, they share the points for those places. Double points games count twice. Sit a game out and you get 0.</p>'+
-    '<p>If couples tie overall, most 1st place finishes wins, then most 2nds, and so on, then who did better in the last game. If they are still tied, they split the prize money for those places.</p>';
+    '<p>If couples tie overall, most 1st place finishes wins, then most 2nds, and so on, then who did better in the last game. If they are still tied, they split the prize money for those places.</p>');
 }
 function splitBox(){
   var n=S.couples.length, d=pick||S.split, p=payouts(n,d), max=Math.min(6,Math.max(1,n-1)), same=JSON.stringify([d.places,d.style,d.amounts])===JSON.stringify([S.split.places,S.split.style,S.split.amounts]), o='', own='<div class="btns"><button class="b alt full" data-do="amounts">'+(d.amounts?'Change our amounts':'Enter our own amounts')+'</button></div>';
@@ -398,7 +436,7 @@ function host(){
   var un=S.couples.filter(function(c){return !c.paid;}), n=S.couples.length;
   return '<button class="b full" style="margin-bottom:26px" data-do="tvon">Show the scoreboard on the TV</button>'+splitBox()+'<h2>Entry money</h2><p>Collected <b class="cash">$'+(n-un.length)*ENTRY+'</b> of $'+n*ENTRY+'.'+(un.length?' Still waiting on '+un.length+'.':'')+' The pot counts everyone signed up, so remove anyone who isn’t playing.</p>'+
     S.couples.map(function(c){return '<div class="row"><div class="grow"><div class="team">'+h(c.team)+'</div><div class="soft small">'+h(namesOf(c))+'</div></div><button class="b '+(c.paid?'':'alt')+'" data-do="paid" data-id="'+c.id+'" aria-pressed="'+c.paid+'">'+(c.paid?'Paid':'Mark paid')+'</button><button class="b alt" data-do="couple" data-id="'+c.id+'">Edit</button></div>';}).join('')+
-    '<div class="btns"><button class="b" data-do="couple">Add a couple</button></div>';
+    '<div class="btns"><button class="b" data-do="couple">'+(kidsOn?'Add kids':'Add a couple')+'</button></div>'+(TEST?'':'<p style="margin-top:30px"><button class="b alt full" data-do="lockme">Lock scorekeeping on this phone</button></p>');
 }
 
 function sheet(html){ $('sheet').innerHTML='<div class="wrap">'+html+'</div>'; $('sheet').hidden=false; $('sheet').scrollTop=0; }
@@ -408,26 +446,11 @@ function people(c){ return String(c.names||'').split(/\s+(?:and|&|\+)\s+|\s*[,&+
 var LOCK='<h1 class="lock">'+avatar({id:'party'},false)+'<div class="ny">New Year’s Eve</div><div class="cc">Couples Cup</div><div class="ny">2026</div></h1>';
 var LOOKING='<p><button class="b alt full" data-do="close">Just looking</button></p>';
 function pickRow(act,c,big,small){ return '<button class="pickme row" data-do="'+act+'" data-id="'+c.id+'">'+avatar(c)+'<span class="grow"><span class="team">'+h(big)+'</span>'+(small?'<br><span class="soft small">'+h(small)+'</span>':'')+'</span></button>'; }
-function signIn(){
-  sheet(LOCK+'<form data-form="name"><label for="nm">What’s your first name?</label><input id="nm" name="name" maxlength="28" required autocomplete="given-name" value="'+h(myName)+'"><div class="btns"><button class="b full">Next</button></div></form>'+LOOKING);
-}
-// Couples with one person in them are the only ones offered as a partner.
-function partnerList(){
-  var low=myName.toLowerCase(), same=S.couples.filter(function(c){return people(c).some(function(p){return p.toLowerCase()===low;});}),
-    open=S.couples.filter(function(c){return people(c).length<2&&same.indexOf(c)<0;});
-  return (same.length?'<h2>Is this you?</h2>'+same.map(function(c){return pickRow('iam',c,c.team,namesOf(c));}).join(''):'')+
-    (open.length?'<h2>Are you a couple with one of them?</h2>'+open.map(function(c){var p=people(c)[0]; return pickRow('join',c,p||c.team,p?c.team:'');}).join(''):'');
-}
-function pickPartner(){
-  var full=S.couples.some(function(c){return people(c).length>1;});
-  sheet('<h1>Hi, '+h(myName)+'!</h1><div id="partners">'+partnerList()+'</div><h2>'+(S.couples.length?'Partner not listed? Start your team':'Start your team')+'</h2>'+
-    '<form data-form="signup"><label for="f1">Family or team name</label><input id="f1" name="team" maxlength="40" required autocomplete="off" placeholder="The Ruffins"><label for="f2">Partner’s first name, only if they won’t sign in themselves</label><input id="f2" name="partner" maxlength="28" autocomplete="off"><div class="btns"><button class="b">Start our team</button><button type="button" class="b alt" data-do="signin">Back</button></div></form>'+
-    (full?'<p><button class="b alt full" data-do="allteams">I already signed up</button></p>':''));
-}
-function allTeams(){
-  sheet('<h1>Tap your team</h1><p class="soft">Pick the team you’re already on.</p>'+S.couples.slice().sort(function(a,b){return a.team.localeCompare(b.team);}).map(function(c){return pickRow('iam',c,c.team,namesOf(c));}).join('')+'<p><button class="b alt full" data-do="back2">Back</button></p>');
-}
+function listOf(kid){ return ALL.couples.filter(function(c){return !!c.kid===kid;}).sort(function(a,b){return a.team.localeCompare(b.team);}).map(function(c){return pickRow('iam',c,c.team,namesOf(c));}).join(''); }
+function signIn(){ sheet(LOCK+'<h2>Who are you? Tap your team</h2>'+(listOf(false)||'<p>The list isn’t ready yet.</p>')+'<div class="btns"><button class="b full" data-do="kidlist">I’m one of the kids</button></div>'+LOOKING); }
+function kidList(){ league(true); draw(); var l=listOf(true); sheet('<h1>Kids Cup</h1>'+(l?'<h2>Tap your name</h2>'+l:'<p>No kids on the list yet. Ask Deidra to add you, or go on in.</p>')+'<div class="btns"><button class="b full" data-do="close">'+(l?'I’m not on the list':'Go on in')+'</button><button class="b alt full" data-do="grown">I’m a grown-up</button></div>'); }
 function coupleForm(kind,c,btn){
+  if(kidsOn) return '<form data-form="'+kind+'" data-id="'+(c.id||'')+'"><label for="f1">'+(c.id?'Kid’s name':'Names, with a comma between each')+'</label><input id="f1" name="team" maxlength="'+(c.id?40:300)+'" required autocomplete="off" placeholder="'+(c.id?'':'Ava, Liam, Zoe')+'" value="'+h(c.team)+'"><div class="btns"><button class="b">'+btn+'</button>'+CANCEL+'</div></form>';
   return '<form data-form="'+kind+'" data-id="'+(c.id||'')+'"><label for="f1">Family or team name</label><input id="f1" name="team" maxlength="40" required autocomplete="off" placeholder="The Ruffins" value="'+h(c.team)+'"><label for="f2">Both first names</label><input id="f2" name="names" maxlength="60" autocomplete="off" placeholder="Nicholas and Deidra" value="'+h(c.names)+'"><div class="btns"><button class="b">'+btn+'</button>'+(kind==='signup'?'':CANCEL)+'</div></form>';
 }
 var gpic=null, gbusy=false;
@@ -452,15 +475,15 @@ function gameForm(g){
    '<label for="g2">Start time</label><input id="g2" name="time" type="time" required value="'+v+'">'+
    '<label for="g3">How it’s played</label><textarea id="g3" name="how" maxlength="1200" placeholder="Type the rules, or take a picture of them below">'+h(g.how)+'</textarea><div id="rules">'+rulesBox()+'</div>'+
    '<label for="g4">How you keep score in this game</label><textarea id="g4" name="scoring" maxlength="500" placeholder="Example: 1 point for every right answer">'+h(g.scoring)+'</textarea>'+
-   '<label for="g5">How do you know who won?</label><select id="g5" name="mode">'+opt('high','Highest score wins',g.mode)+opt('low','Lowest score wins',g.mode)+opt('win','Some couples win, the rest lose',g.mode)+opt('place','I’ll enter 1st, 2nd, 3rd…',g.mode)+'</select>'+
-   '<label for="g6">Cup Points</label><select id="g6" name="x">'+opt(1,'Same as every other game',g.x)+opt(2,'Double, for a big finale',g.x)+'</select><p class="soft small">The app keeps this fair for you. Whatever the score is, 1st gets 100, then 80, 65, 53 and down. Couples who tie or win together split the points for those places, so no game is worth more than another.</p>'+
+   '<label for="g5">How do you know who won?</label><select id="g5" name="mode">'+opt('high','Highest score wins',g.mode)+opt('low','Lowest score wins',g.mode)+opt('win',K('Some couples win, the rest lose'),g.mode)+opt('place','I’ll enter 1st, 2nd, 3rd…',g.mode)+'</select>'+
+   '<label for="g6">Cup Points</label><select id="g6" name="x">'+opt(1,'Same as every other game',g.x)+opt(2,'Double, for a big finale',g.x)+'</select><p class="soft small">The app keeps this fair for you. Whatever the score is, 1st gets 100, then 80, 65, 53 and down. Anyone who ties or wins together splits the points for those places, so no game is worth more than another.</p>'+
    '<div class="btns"><button class="b">Save game</button>'+CANCEL+(isNew?'':'<button type="button" class="b alt" data-do="delgame" data-id="'+g.id+'">Remove game</button>')+'</div></form>');
 }
 var WL=['0','1',''], WLT=['Lost','Won','Didn’t play'];
 function scoreForm(g){
-  sheet('<h1>'+h(g.name)+'</h1><p>'+(g.mode==='win'?'Tap a couple once if they won. Tap again if they didn’t play.':g.mode==='place'?'Enter each couple’s finish: 1 for first, 2 for second. Give tied couples the same number.':'Enter each couple’s score from the game. '+(g.mode==='high'?'Highest':'Lowest')+' wins.')+(g.mode==='win'?'':' Leave it blank if they didn’t play.')+'</p><form data-form="scores" data-id="'+g.id+'">'+
+  sheet('<h1>'+h(g.name)+'</h1><p>'+K(g.mode==='win'?'Tap a couple once if they won. Tap again if they didn’t play.':g.mode==='place'?'Enter each couple’s finish: 1 for first, 2 for second. Give tied couples the same number.':'Enter each couple’s score from the game. '+(g.mode==='high'?'Highest':'Lowest')+' wins.')+(g.mode==='win'?'':' Leave it blank if they didn’t play.')+'</p><form data-form="scores" data-id="'+g.id+'">'+
    S.couples.map(function(c){var v=g.scores[c.id]; if(g.mode==='win'){ var st=v===1?1:g.done&&v==null?2:0; return '<div class="row"><div class="grow team" style="padding-left:8px">'+h(c.team)+'</div><button type="button" class="b '+(st===1?'on':'alt')+'" data-do="wl">'+WLT[st]+'</button><input type="hidden" name="'+c.id+'" value="'+WL[st]+'"></div>'; } return '<div class="row"><label class="grow" style="margin:0" for="s_'+c.id+'">'+h(c.team)+'</label><input class="score" id="s_'+c.id+'" name="'+c.id+'" inputmode="decimal" autocomplete="off" value="'+(v==null?'':v)+'"></div>';}).join('')+
-   (S.couples.length?'':'<p>No couples have signed up yet.</p>')+'<div class="btns"><button class="b">Save scores</button>'+CANCEL+'</div></form>');
+   (S.couples.length?'':'<p>Nobody is on the list yet.</p>')+'<div class="btns"><button class="b">Save scores</button>'+CANCEL+'</div></form>');
 }
 function byId(a,id){return a.filter(function(x){return x.id===id;})[0];}
 function sure(b,txt,go){ if(b.dataset.sure){ b.disabled=true; go(); } else { b.dataset.sure=1; b.textContent=txt; b.classList.add('warn'); b.classList.remove('alt'); } }
@@ -475,27 +498,32 @@ document.addEventListener('click',function(e){
     case 'signin': if(S) signIn(); break;
     case 'close': closeSheet(); break;
     case 'iam': setMe(id); break;
-    case 'allteams': allTeams(); break;
-    case 'back2': pickPartner(); break;
-    case 'join': b.disabled=true; call('join',{id:id,name:myName},function(){ setMe(id); toast('You’re in with '+team(id)+'.'); },function(){ free(); call('get'); }); break;
+    case 'kidlist': kidList(); break;
+    case 'grown': league(false); draw(); signIn(); break;
+    case 'league': league(!!id); draw(); break;
+    case 'copylist': sheet('<h1>Copy a couples game</h1><p class="soft">Pick one. You can change anything before you save it.</p>'+ALL.games.filter(function(g){return !g.kid;}).map(function(g){return '<button class="b alt full" style="margin-bottom:8px" data-do="copygame" data-id="'+g.id+'">'+h(g.name)+'</button>';}).join('')+CANCEL); break;
+    case 'copygame': var o=byId(ALL.games,id); gameForm({name:o.name,how:o.how,scoring:o.scoring,mode:o.mode,pic:o.pic,x:1}); break;
+    case 'testview': HOST=HOST?'':'TEST'; ls('cupTestHost',HOST?'1':''); tab='board'; last=''; call('get'); break;
+    case 'testreset': b.disabled=true; call('resetTest',{},function(){toast('Practice copy reset.');},free); break;
+    case 'lockme': ls('cupPin',''); HOST=''; tab='board'; last=''; call('get'); toast('Locked. You’ll need the PIN to change anything.'); break;
     case 'game': gameForm(id?byId(S.games,id):{}); break;
     case 'scores': scoreForm(byId(S.games,id)); break;
     case 'paid': b.disabled=true; call('editCouple',{id:id,paid:!byId(S.couples,id).paid},null,free); break;
-    case 'shift': b.disabled=true; call('shift',{min:15},function(){toast('Moved back 15 minutes.');},free); break;
-    case 'couple': var c=id?byId(S.couples,id):{}; sheet('<h1>'+(id?'Edit couple':'Add a couple')+'</h1>'+coupleForm(id?'couple':'add',c,'Save')+(id?'<p><button class="b alt" data-do="delcouple" data-id="'+id+'">Remove couple</button></p>':'')); break;
+    case 'shift': b.disabled=true; call('shift',{min:15,kid:kidsOn},function(){toast('Moved back 15 minutes.');},free); break;
+    case 'couple': var c=id?byId(S.couples,id):{}; sheet('<h1>'+(id?K('Edit couple'):kidsOn?'Add kids':'Add a couple')+'</h1>'+coupleForm(id?'couple':'add',c,'Save')+(id?'<p><button class="b alt" data-do="delcouple" data-id="'+id+'">'+K('Remove couple')+'</button></p>':'')); break;
     case 'pick': var q=pick||S.split; pick={places:Math.min(q.places,Math.max(1,S.couples.length-1)),style:q.style}; pick[b.dataset.kind]=b.dataset.kind==='places'?+b.dataset.val:b.dataset.val; if(b.dataset.kind==='style') pick.places=q.places; draw(); break;
     case 'amounts': amt=payouts(S.couples.length,S.split); if(!amt.length||S.couples.length<2&&!S.split.amounts) amt=[null,null,null]; amountForm(); break;
     case 'addplace': amt.push(null); amountForm(); $('sheet').scrollTop=9999; break;
     case 'dropplace': amt.pop(); amountForm(); $('sheet').scrollTop=9999; break;
     case 'fillsug': amt=payouts(S.couples.length,{places:amt.length,style:'standard'}); amountForm(); break;
-    case 'suggested': pick={places:Math.min(5,Math.max(1,S.couples.length-1)),style:'standard'}; if(S.couples.length<2){ pick=null; b.disabled=true; call('setSplit',DEFAULT_SPLIT,null,free); } else draw(); break;
+    case 'suggested': pick={places:Math.min(kidsOn?3:5,Math.max(1,S.couples.length-1)),style:'standard'}; if(S.couples.length<2){ pick=null; b.disabled=true; call('setSplit',{places:kidsOn?3:5,style:'standard',kid:kidsOn},null,free); } else draw(); break;
     case 'droprules': gpic=null; $('rules').innerHTML=rulesBox(); break;
     case 'rules': openRules(id); break;
     case 'wl': var wi=b.nextSibling, st=(WL.indexOf(wi.value)+1)%3; wi.value=WL[st]; b.textContent=WLT[st]; b.className='b '+(st===1?'on':'alt'); break;
-    case 'see': seeAll=!seeAll; try{localStorage.setItem('cupSee',seeAll?'1':'');}catch(x){} draw(); break;
+    case 'see': seeAll=!seeAll; ls('cupSee',seeAll?'1':'0'); draw(); break;
     case 'start': b.disabled=true; call('start',{id:id,on:!byId(S.games,id).open},null,free); break;
     case 'unpick': pick=null; draw(); break;
-    case 'savesplit': b.disabled=true; call('setSplit',pick,function(){pick=null;draw();toast('Payouts updated on everyone’s phone.');},free); break;
+    case 'savesplit': b.disabled=true; call('setSplit',{places:pick.places,style:pick.style,kid:kidsOn},function(){pick=null;draw();toast('Payouts updated on everyone’s phone.');},free); break;
     case 'delcouple': sure(b,'Tap again to remove them and their scores',function(){call('removeCouple',{id:id},closeSheet,free);}); break;
     case 'delgame': sure(b,'Tap again to remove this game and its scores',function(){call('removeGame',{id:id},closeSheet,free);}); break;
     case 'look': b.disabled=true; call('look',{id:me},null,free); break;
@@ -510,11 +538,11 @@ document.addEventListener('submit',function(e){
   var f=e.target, k=f.dataset.form, id=f.dataset.id, d={}, b=f.querySelector('button.b'); 
   new FormData(f).forEach(function(v,n){d[n]=v.trim();});
   var free=function(){b.disabled=false;b.textContent=txt;}, txt=b.textContent;
-  if(k==='name'){ if(!d.name){ return; } myName=d.name.replace(/\s+/g,' '); try{localStorage.setItem('cupName',myName);}catch(x){} pickPartner(); return; }
-  if(k==='signup'){ d.names=myName+(d.partner?' and '+d.partner:''); }
+  if(k==='pin'){ b.disabled=true; send(function(x){ b.disabled=false; if(!x.ok){ toast('That PIN isn’t right.'); pinSheet(x.set); return; } ls('cupPin',d.pin); HOST=KEY+':'+d.pin; closeSheet(); last=''; call('get'); toast('You’re the scorekeeper on this phone.'); },function(e){ b.disabled=false; toast(String(e&&e.message||e).replace(/^\w*Error: /,'')); },'hostCheck',{pin:d.pin,create:id==='new'},KEY); return; }
+  if(k==='add'||k==='game') d.kid=kidsOn;
   if(k==='amounts'){ var bad2=amt.some(function(v){ return !isFinite(Number(String(v==null?'':v).replace(/[$,\s]/g,''))); }); if(bad2){ toast('Payouts have to be dollar amounts.'); return; }
-    var am=readAmt(); while(am.length>1&&!am[am.length-1]) am.pop(); if(!sum(am)){ toast('Type at least one amount.'); return; } pick=null; d={places:Math.min(6,am.length),style:'standard',amounts:am}; }
-  if(k==='scores'&&byId(S.games,id).mode==='win'&&Object.keys(d).length&&!Object.keys(d).some(function(n){return d[n]==='1';})){ toast('Tap the couples who won first.'); return; }
+    var am=readAmt(); while(am.length>1&&!am[am.length-1]) am.pop(); if(!sum(am)){ toast('Type at least one amount.'); return; } pick=null; d={places:Math.min(6,am.length),style:'standard',amounts:am,kid:kidsOn}; }
+  if(k==='scores'&&byId(S.games,id).mode==='win'&&Object.keys(d).length&&!Object.keys(d).some(function(n){return d[n]==='1';})){ toast(K('Tap the couples who won first.')); return; }
   if(k==='scores'){ var s={},bad='';
     Object.keys(d).forEach(function(n){ var v=d[n].replace(/,/g,''); if(v!==''&&!isFinite(v)) bad=team(n); s[n]=v; });
     if(bad){ toast('Scores have to be numbers. Check '+bad+'.'); return; } d={scores:s}; }
@@ -522,17 +550,37 @@ document.addEventListener('submit',function(e){
   if(id) d.id=id;
   b.disabled=true; b.textContent='Saving…';
   call({signup:'signup',add:'signup',couple:'editCouple',game:'saveGame',scores:'saveScores',amounts:'setSplit'}[k],d,function(r){
-    if(k==='signup') setMe(r.newId); else closeSheet();
+    closeSheet();
   },free);
 });
 
-var shown='', lastPhase='';
+// Midnight moves west. Offsets are each city's winter clock in hours from UTC.
+var MARK={"sydney": "<path d=\"M12 78Q18 46 42 36Q37 60 43 78zM35 78Q43 32 72 20Q64 54 69 78zM64 78Q72 46 96 38Q89 62 93 78zM89 78Q93 60 110 55Q105 68 107 78z\" fill=\"#fff\"/><path d=\"M6 78h108l-6 12H12z\" fill=\"#ffd9b8\"/>", "tokyo": "<path d=\"M60 2l1.600 24Q65 54 82 90H71Q68 76 60 76t-11 14H38Q55 54 58.400 26z\" fill=\"#ff7a5c\"/><path d=\"M49 52h22v6H49zM54 30h12v4H54z\" fill=\"#fff\"/><path d=\"M0 90V70h14v8h12v12zM92 90V66h12v10h16v14z\" fill=\"#fff\" opacity=\".55\"/>", "dubai": "<path d=\"M60 0l1.500 20H65v14h4v16h4v18h5v22H42V74h4V58h4V42h4V26h4.500z\" fill=\"#fff\"/><path d=\"M4 90V64h12v26zM20 90V54h10v36zM90 90V58h11v32zM104 90V70h12v20z\" fill=\"#fff\" opacity=\".5\"/>", "paris": "<path d=\"M60 2l1.600 22Q64 50 84 90H71Q67 73 60 73T49 90H36Q56 50 58.400 24z\" fill=\"#fff\"/><path d=\"M45 62h30v4H45zM52 42h16v3.500H52z\" fill=\"#ffd27a\"/>", "london": "<path d=\"M48 30h24v60H48z\" fill=\"#fff\"/><path d=\"M45 26h30v5H45zM50 26l10-22 10 22z\" fill=\"#ffd27a\"/><circle cx=\"60\" cy=\"43\" r=\"8\" fill=\"#2b1f52\"/><path d=\"M60 38v5l4 3\" stroke=\"#fff\" stroke-width=\"1.800\" fill=\"none\"/><path d=\"M0 90V66h6v-6h4v6h12v-6h4v6h12v-6h4v30zM78 90V66h8v-6h4v6h12v-6h4v6h14v24z\" fill=\"#fff\" opacity=\".6\"/>", "azores": "<path d=\"M12 90V36h28v-9h40v9h28v54H94V60a9 9 0 0 0-18 0v30h-7V54a9 9 0 0 0-18 0v36h-7V60a9 9 0 0 0-18 0v30z\" fill=\"#fff\"/><path d=\"M48 27l12-13 12 13zM10 36h30v4H10zM80 36h30v4H80z\" fill=\"#4a3a6e\"/><path d=\"M26 60a9 9 0 0 1 18 0M51 54a9 9 0 0 1 18 0M76 60a9 9 0 0 1 18 0\" stroke=\"#4a3a6e\" stroke-width=\"2.500\" fill=\"none\"/>", "nuuk": "<path d=\"M0 74L28 30l12 16L64 8l26 38 10-10 20 38z\" fill=\"#bcd8f2\"/><path d=\"M64 8l11 16-6 5-5-4-6 5-5-5zM28 30l7 9-5 3-4-3-4 1z\" fill=\"#fff\"/><path d=\"M0 72h120v18H0z\" fill=\"#e9f4ff\"/><path d=\"M14 82V70l8-7 8 7v12z\" fill=\"#e2504a\"/><path d=\"M40 84V71l8-7 8 7v13z\" fill=\"#ffc53d\"/><path d=\"M66 82V70l8-7 8 7v12z\" fill=\"#3f8de0\"/><path d=\"M90 84V72l7-6 7 6v12z\" fill=\"#3fae6a\"/>", "rio": "<path d=\"M0 90Q34 74 60 76t60 14z\" fill=\"#2f7d55\"/><path d=\"M50 70h20v9H50z\" fill=\"#d8d2ee\"/><circle cx=\"60\" cy=\"15\" r=\"5.500\" fill=\"#fff\"/><path d=\"M12 27l38-3q10-4 20 0l38 3v6l-36 5 1 32H47l1-32-36-5z\" fill=\"#fff\"/><path d=\"M56 30l-2 38M64 30l2 38\" stroke=\"#b9b0d8\" stroke-width=\"1.500\"/>", "sanjuan": "<path d=\"M0 66h104l-9 24H0z\" fill=\"#e8c79a\"/><path d=\"M0 74h100M0 82h97\" stroke=\"#b98f5e\" stroke-width=\"1.500\"/><path d=\"M58 38h32v30H58z\" fill=\"#fff\"/><path d=\"M55 38a19 17 0 0 1 38 0z\" fill=\"#ffd27a\"/><circle cx=\"74\" cy=\"18\" r=\"3.500\" fill=\"#fff\"/><path d=\"M70 46h7v12h-7z\" fill=\"#4a3a6e\"/><path d=\"M100 86q5-5 10 0t10 0v4h-22z\" fill=\"#8fd6f2\"/>", "nyc": "<path d=\"M42 72h36l5 18H37z\" fill=\"#d8c7a8\"/><path d=\"M50 36q10-7 20 0l6 36H44z\" fill=\"#8fe0c4\"/><path d=\"M53 40L45 15\" stroke=\"#8fe0c4\" stroke-width=\"7\" stroke-linecap=\"round\"/><path d=\"M41 12h9l-2 5h-5z\" fill=\"#d8c7a8\"/><path d=\"M45.500 1q6 6 0 11q-6-5 0-11z\" fill=\"#ffc53d\"/><circle cx=\"61\" cy=\"25\" r=\"6\" fill=\"#8fe0c4\"/><path d=\"M53 21l-5-6M57 18l-2-8M62 17l1-8M66 19l5-7M68 23l7-3\" stroke=\"#8fe0c4\" stroke-width=\"2.200\" stroke-linecap=\"round\"/><path d=\"M69 42l10-3 4 14-10 3z\" fill=\"#c8f5e6\"/><path d=\"M56 44l-3 27M62 42l1 29M68 56l2 15\" stroke=\"#4aa58a\" stroke-width=\"1.600\"/>", "kc": "<path d=\"M0 90V62h9v-8h12v36zM22 90V46h13v44zM74 90V50h12v40zM98 90V58h10v8h12v24z\" fill=\"#fff\" opacity=\".55\"/><path d=\"M37 90V22l7-7 7 7v68z\" fill=\"#fff\"/><path d=\"M54 90V42h3V32h3v-9h3V11h2v12h3v9h3v10h3v48z\" fill=\"#ffd27a\"/><path d=\"M85 90V26l11-7v71z\" fill=\"#fff\"/><path d=\"M11 54V24h7v30z\" fill=\"#ffe7c2\"/><path d=\"M14.500 12q5 6 0 12q-5-6 0-12z\" fill=\"#ff8a5c\"/><path d=\"M41 30h6M41 38h6M41 46h6M41 54h6M41 62h6M41 70h6M60 48h8M60 56h8M60 64h8M60 72h8M88 36h5M88 46h5M88 56h5M88 66h5M88 76h5M26 54h5M26 64h5M26 74h5\" stroke=\"#4a3a6e\" stroke-width=\"2\"/>"};
+var CITY=[["Sydney", "sydney", 11, "#1c7fb8,#5b3fc4"], ["Tokyo", "tokyo", 9, "#c2417a,#4a3aa8"], ["Dubai", "dubai", 4, "#c9762f,#8a3568"], ["Paris", "paris", 1, "#b5487f,#4b3fb5"], ["London", "london", 0, "#4b5fb8,#5a2f86"], ["The Azores", "azores", -1, "#1f8fa3,#3d4fb5"], ["Nuuk, Greenland", "nuuk", -2, "#2d62a8,#5a3fa8"], ["Rio de Janeiro", "rio", -3, "#1d9a7a,#2d5cb8"], ["San Juan", "sanjuan", -4, "#d9693f,#8a3a8f"], ["New York City", "nyc", -5, "#3c5bc9,#7a3a9e"], ["Kansas City", "kc", -6, "#d8425f,#4b35b0"]].map(function(c){return {name:c[0],art:c[1],at:Date.UTC(2027,0,1)-c[2]*36e5,g:c[3]};});
+function mark(c){ return '<svg viewBox="0 0 120 90" aria-hidden="true">'+MARK[c.art]+'</svg>'; }
+function span(ms,sec){ var t=Math.max(0,Math.ceil(ms/1000)),H=Math.floor(t/3600),M=Math.floor(t%3600/60); return (H?H+'h ':'')+(H||M?M+'m ':'')+(sec?('0'+t%60).slice(H||M?-2:-(String(t%60).length))+'s':''); }
+function ourTime(c){ return new Date(c.at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'}).replace(':00',''); }
+function world(){
+  var n=now(), nx=CITY.filter(function(c){return c.at>n;})[0];
+  return '<h2>Midnight around the world</h2><div class="world">'+CITY.map(function(c){ var past=c.at<=n; return '<div class="wc'+(c===nx?' nx':'')+(past?' past':'')+'" style="--g:linear-gradient(135deg,'+c.g+')">'+mark(c)+'<b>'+c.name+'</b><span>'+(past?'In 2027':c===nx?'Next, '+ourTime(c)+' our time':ourTime(c)+' our time')+'</span></div>'; }).join('')+'</div>';
+}
+function cheer(c){ if(!$('ny').hidden||!$('sheet').hidden||!$('view').hidden) return;
+  $('win').innerHTML=confetti()+'<div class="num big" style="position:relative">Happy New Year</div><div class="lmbig">'+mark(c)+'</div><div class="num who">'+c.name+'!</div>';
+  $('win').hidden=false; clearTimeout(winner.t); winner.t=setTimeout(function(){$('win').hidden=true;},9000);
+}
+var shown='', lastPhase='', lastCity=null;
 function tick(){
-  var n=now(), left=Math.ceil((MIDNIGHT-n)/1000), clocks=document.querySelectorAll('[data-clock]'), face;
-  if(left>0){ var H=Math.floor(left/3600),M=Math.floor(left%3600/60),X=left%60;
-    face='<div class="ct">Countdown to 2027<b>'+(H?H+'h ':'')+M+'m</b></div><div class="ring" style="--p:'+(X/60*100).toFixed(1)+'%">'+X+'s</div>';
-  } else face='<div class="ct">Welcome to 2027<b>Happy New Year!</b></div>';
-  clocks.forEach(function(c){ if(c.dataset.f!==face){ c.dataset.f=face; c.innerHTML=face; } });
+  var n=now(), left=Math.ceil((MIDNIGHT-n)/1000), clocks=document.querySelectorAll('[data-clock]');
+  var nc=CITY.filter(function(c){return c.at>n;})[0], kc=CITY[CITY.length-1];
+  if(lastCity && nc!==lastCity){ if(lastCity!==kc && n-lastCity.at<12e4) cheer(lastCity); if(tab==='board'&&!tvOn&&S) setTimeout(draw); }
+  lastCity=nc||kc;
+  clocks.forEach(function(c){
+    var id=nc?nc.art:'done';
+    if(c.dataset.f!==id){ c.dataset.f=id; var v=nc||kc; c.style.setProperty('--cg','linear-gradient(135deg,'+v.g+')');
+      c.innerHTML='<div class="ct"><span>'+(!nc?'Kansas City is in':nc===kc?'Our turn! Midnight in':'Next to ring in 2027')+'</span><strong>'+(nc?nc.name:'2027')+'</strong><b></b>'+(nc&&nc!==kc?'<em></em>':'')+'</div><div class="lm">'+mark(v)+'</div>'; }
+    var b=c.querySelector('b'), e=c.querySelector('em'), t=nc?span(nc.at-n,true):'Happy New Year!'; if(b.textContent!==t) b.textContent=t;
+    if(e){ t='Kansas City in '+span(Math.ceil((kc.at-n)/6e4)*6e4); if(e.textContent!==t) e.textContent=t; }
+  });
   document.querySelectorAll('[data-until]').forEach(function(el){ var m=Math.ceil((el.dataset.until-n)/6e4);
     el.textContent=m>0?'In about '+(m>=60?Math.floor(m/60)+' hr '+(m%60?m%60+' min':''):m+' min'):'Starting soon'; });
   if(S){ var ph=S.games.filter(function(g){return startMs(g)<=n;}).length+''; if(ph!==lastPhase){ var f=lastPhase!==''; lastPhase=ph; if(f&&(tvOn||tab==='board'||tab==='games')) draw(); } }
