@@ -291,7 +291,7 @@ function slide(paint){
     var x=o.left-b.left, y=o.top-b.top; if(Math.abs(x)+Math.abs(y)>4) e.animate([{transform:'translate('+x+'px,'+y+'px)'},{transform:'none'}],{duration:900,easing:'cubic-bezier(.2,.8,.2,1)'}); });
 }
 function teamRow(r,any){
-  return '<div class="row'+(r.c.id===me&&!tvOn?' mine':'')+(any&&r.rank<4?' r'+r.rank:'')+'" data-team="'+r.c.id+'">'+(any?'<div class="rank num">'+r.rank+'</div>':'')+avatar(r.c,any&&r.rank===1)+'<div class="grow"><div class="team">'+h(r.c.team)+'</div>'+(r.c.names?'<div class="soft small">'+h(r.c.names)+(!any&&people(r.c).length<2?', waiting for partner':'')+'</div>':'')+'</div><div class="right">'+
+  return '<div class="row'+(r.c.id===me&&!tvOn?' mine':'')+(any&&r.rank<4?' r'+r.rank:'')+'" data-team="'+r.c.id+'">'+(any?'<div class="rank num">'+r.rank+'</div>':'')+avatar(r.c,any&&r.rank===1)+'<div class="grow"><div class="team">'+h(r.c.team)+'</div>'+(namesOf(r.c)?'<div class="soft small">'+h(namesOf(r.c))+(!any&&people(r.c).length<2?', waiting for partner':'')+'</div>':'')+'</div><div class="right">'+
     (any?'<div class="num pts" style="font-size:24px">'+pts(r.pts)+'</div>'+(r.cash?'<div class="cash">'+money(r.cash)+'</div>':''):'')+'</div></div>';
 }
 function tv(){
@@ -314,11 +314,11 @@ function paint(){
 }
 var GR=['#7a45ee,#d6409f','#e0506a,#5b2a86','#0f8a96,#3b3fd1','#d9603a,#8b1e6b','#2f6be6,#7430d4','#0f8560,#1c4f96'];
 function art(g,pills){ var n=0; for(var i=0;i<g.id.length;i++) n=(n*31+g.id.charCodeAt(i))>>>0;
-  return '<div class="art" style="--g:linear-gradient(135deg,'+GR[n%6]+')">'+avatar({id:g.id+'x'})+'<div class="pills">'+pills+(g.x===2?'<span class="pill">Double points</span>':'')+'</div><div class="num big">'+h(g.name)+'</div></div>'; }
+  return '<div class="art" style="--g:linear-gradient(135deg,'+GR[n%6]+')">'+avatar({id:g.id+'x'})+'<div class="pills">'+pills+(g.x===2&&!hid(g)?'<span class="pill">Double points</span>':'')+'</div><div class="num big">'+(hid(g)?'Mystery game':h(g.name))+'</div></div>'; }
 function pill(t,c){ return '<span class="pill '+(c||'')+'">'+t+'</span>'; }
 function nextCard(){
   var n=now(), open=S.games.filter(function(g){return !g.done;});
-  var live=open.filter(function(g){return startMs(g)<=n;}).pop(), nx=open.filter(function(g){return startMs(g)>n;})[0], o='';
+  var live=open.filter(function(g){return g.open;}).pop(), nx=open.filter(function(g){return !g.open;})[0], o='';
   if(live) o+=art(live,pill('Playing now','live'))+(live.pic&&!tvOn?rulesImg(live):'')+(live.how&&!tvOn?'<div class="card how"><div class="pre" style="margin:0">'+h(live.how)+'</div></div>':'');
   if(nx) o+=art(nx,pill('Next at '+clockTime(nx.t),live?'':'live')+'<span class="pill done" data-until="'+startMs(nx)+'"></span>');
   return o;
@@ -337,16 +337,25 @@ function board(){
   return o+rows.map(function(r){ return teamRow(r,any); }).join('');
 }
 function team(id){ return (S.couples.filter(function(c){return c.id===id;})[0]||{}).team; }
+// Names and rules stay hidden until the host starts a game. A host phone shows them only after choosing to.
+var seeAll=false; try{ seeAll=localStorage.getItem('cupSee')==='1'; }catch(e){}
+function hid(g){ return !g.open&&!g.done&&(g.secret||tvOn||!HOST||!seeAll); }
+function rulesFor(g){
+  if(hid(g)) return '<p class="soft" style="margin:0">The game and its rules are secret until it starts.</p>';
+  return (g.how?'<p class="pre">'+h(g.how)+'</p>':'')+(g.pic?rulesImg(g):'')+(g.scoring?'<p class="pre soft">Scoring: '+h(g.scoring)+'</p>':'');
+}
+function namesOf(c){ var f=function(v){return String(v||'').toLowerCase().replace(/\band\b/g,'').replace(/[^a-z0-9]/g,'');}; return f(c.names)===f(c.team)?'':c.names; }
 function games(){
   var o='<h2 style="margin-top:0">Games</h2>';
+  if(HOST) o+='<div class="card"><b>Running the games?</b><p class="soft" style="margin:4px 0 0">'+(seeAll?'This phone shows every game and its rules. Guests see nothing until you tap Start game.':'Names and rules are hidden on this phone too, so you can play without spoilers.')+'</p><div class="btns"><button class="b alt full" data-do="see">'+(seeAll?'Hide games on this phone':'Show games on this phone')+'</button></div></div>';
   if(HOST) o+='<div class="btns" style="margin:0 0 14px"><button class="b" data-do="game">Add a game</button>'+(S.games.some(function(g){return !g.done;})?'<button class="b alt" data-do="shift">Push unplayed games back 15 min</button>':'')+'</div>';
   if(!S.games.length) return o+'<p class="soft">'+(HOST?'No games yet. Add the first one and everyone’s phone will show it.':'The host is still setting the lineup. Games will show up here.')+'</p>';
   return o+S.games.map(function(g){
     var r=gameResults(g,S.couples);
     return '<div class="card">'+art(g,pill(clockTime(g.t))+(g.done?pill('Finished','done'):''))+
-      (g.how?'<p class="pre">'+h(g.how)+'</p>':'')+(g.pic?rulesImg(g):'')+(g.scoring?'<p class="pre soft">Scoring: '+h(g.scoring)+'</p>':'')+
+      rulesFor(g)+
       (g.done?'<table style="margin-top:10px">'+r.map(function(x){return '<tr><td>'+ord(x.place)+' '+h(team(x.id))+(g.mode!=='place'&&g.mode!=='win'?' <span class="soft small">scored '+x.score.toLocaleString('en-US')+'</span>':'')+'</td><td>+'+pts(x.pts)+'</td></tr>';}).join('')+'</table>':'')+
-      (HOST?'<div class="btns"><button class="b" data-do="scores" data-id="'+g.id+'">'+(g.done?'Fix scores':'Enter scores')+'</button><button class="b alt" data-do="game" data-id="'+g.id+'">Edit game</button></div>':'')+'</div>';
+      (HOST?'<div class="btns">'+(g.done?'':'<button class="b'+(g.open?' alt':'')+'" data-do="start" data-id="'+g.id+'">'+(g.open?'Hide it again':'Start game')+'</button>')+(hid(g)?'':'<button class="b'+(g.open||g.done?'':' alt')+'" data-do="scores" data-id="'+g.id+'">'+(g.done?'Fix scores':'Enter scores')+'</button><button class="b alt" data-do="game" data-id="'+g.id+'">Edit game</button>')+'</div>':'')+'</div>';
   }).join('');
 }
 function pot(){
@@ -388,7 +397,7 @@ function splitRows(p){ return p.map(function(v,i){return '<tr><td>'+ord(i+1)+' p
 function host(){
   var un=S.couples.filter(function(c){return !c.paid;}), n=S.couples.length;
   return '<button class="b full" style="margin-bottom:26px" data-do="tvon">Show the scoreboard on the TV</button>'+splitBox()+'<h2>Entry money</h2><p>Collected <b class="cash">$'+(n-un.length)*ENTRY+'</b> of $'+n*ENTRY+'.'+(un.length?' Still waiting on '+un.length+'.':'')+' The pot counts everyone signed up, so remove anyone who isn’t playing.</p>'+
-    S.couples.map(function(c){return '<div class="row"><div class="grow"><div class="team">'+h(c.team)+'</div><div class="soft small">'+h(c.names)+'</div></div><button class="b '+(c.paid?'':'alt')+'" data-do="paid" data-id="'+c.id+'" aria-pressed="'+c.paid+'">'+(c.paid?'Paid':'Mark paid')+'</button><button class="b alt" data-do="couple" data-id="'+c.id+'">Edit</button></div>';}).join('')+
+    S.couples.map(function(c){return '<div class="row"><div class="grow"><div class="team">'+h(c.team)+'</div><div class="soft small">'+h(namesOf(c))+'</div></div><button class="b '+(c.paid?'':'alt')+'" data-do="paid" data-id="'+c.id+'" aria-pressed="'+c.paid+'">'+(c.paid?'Paid':'Mark paid')+'</button><button class="b alt" data-do="couple" data-id="'+c.id+'">Edit</button></div>';}).join('')+
     '<div class="btns"><button class="b" data-do="couple">Add a couple</button></div>';
 }
 
@@ -406,7 +415,7 @@ function signIn(){
 function partnerList(){
   var low=myName.toLowerCase(), same=S.couples.filter(function(c){return people(c).some(function(p){return p.toLowerCase()===low;});}),
     open=S.couples.filter(function(c){return people(c).length<2&&same.indexOf(c)<0;});
-  return (same.length?'<h2>Is this you?</h2>'+same.map(function(c){return pickRow('iam',c,c.team,c.names);}).join(''):'')+
+  return (same.length?'<h2>Is this you?</h2>'+same.map(function(c){return pickRow('iam',c,c.team,namesOf(c));}).join(''):'')+
     (open.length?'<h2>Are you a couple with one of them?</h2>'+open.map(function(c){var p=people(c)[0]; return pickRow('join',c,p||c.team,p?c.team:'');}).join(''):'');
 }
 function pickPartner(){
@@ -416,7 +425,7 @@ function pickPartner(){
     (full?'<p><button class="b alt full" data-do="allteams">I already signed up</button></p>':''));
 }
 function allTeams(){
-  sheet('<h1>Tap your team</h1><p class="soft">Pick the team you’re already on.</p>'+S.couples.slice().sort(function(a,b){return a.team.localeCompare(b.team);}).map(function(c){return pickRow('iam',c,c.team,c.names);}).join('')+'<p><button class="b alt full" data-do="back2">Back</button></p>');
+  sheet('<h1>Tap your team</h1><p class="soft">Pick the team you’re already on.</p>'+S.couples.slice().sort(function(a,b){return a.team.localeCompare(b.team);}).map(function(c){return pickRow('iam',c,c.team,namesOf(c));}).join('')+'<p><button class="b alt full" data-do="back2">Back</button></p>');
 }
 function coupleForm(kind,c,btn){
   return '<form data-form="'+kind+'" data-id="'+(c.id||'')+'"><label for="f1">Family or team name</label><input id="f1" name="team" maxlength="40" required autocomplete="off" placeholder="The Ruffins" value="'+h(c.team)+'"><label for="f2">Both first names</label><input id="f2" name="names" maxlength="60" autocomplete="off" placeholder="Nicholas and Deidra" value="'+h(c.names)+'"><div class="btns"><button class="b">'+btn+'</button>'+(kind==='signup'?'':CANCEL)+'</div></form>';
@@ -483,6 +492,8 @@ document.addEventListener('click',function(e){
     case 'droprules': gpic=null; $('rules').innerHTML=rulesBox(); break;
     case 'rules': openRules(id); break;
     case 'wl': var wi=b.nextSibling, st=(WL.indexOf(wi.value)+1)%3; wi.value=WL[st]; b.textContent=WLT[st]; b.className='b '+(st===1?'on':'alt'); break;
+    case 'see': seeAll=!seeAll; try{localStorage.setItem('cupSee',seeAll?'1':'');}catch(x){} draw(); break;
+    case 'start': b.disabled=true; call('start',{id:id,on:!byId(S.games,id).open},null,free); break;
     case 'unpick': pick=null; draw(); break;
     case 'savesplit': b.disabled=true; call('setSplit',pick,function(){pick=null;draw();toast('Payouts updated on everyone’s phone.');},free); break;
     case 'delcouple': sure(b,'Tap again to remove them and their scores',function(){call('removeCouple',{id:id},closeSheet,free);}); break;
@@ -523,8 +534,8 @@ function tick(){
   } else face='<div class="ct">Welcome to 2027<b>Happy New Year!</b></div>';
   clocks.forEach(function(c){ if(c.dataset.f!==face){ c.dataset.f=face; c.innerHTML=face; } });
   document.querySelectorAll('[data-until]').forEach(function(el){ var m=Math.ceil((el.dataset.until-n)/6e4);
-    el.textContent=m>0?'Starts in '+(m>=60?Math.floor(m/60)+' hr '+(m%60?m%60+' min':''):m+' min'):'Starting now'; });
-  if(S){ var ph=S.games.filter(function(g){return startMs(g)<=n;}).length+''; if(ph!==lastPhase){ var f=lastPhase!==''; lastPhase=ph; if(f&&(tvOn||tab==='board')) draw(); } }
+    el.textContent=m>0?'In about '+(m>=60?Math.floor(m/60)+' hr '+(m%60?m%60+' min':''):m+' min'):'Starting soon'; });
+  if(S){ var ph=S.games.filter(function(g){return startMs(g)<=n;}).length+''; if(ph!==lastPhase){ var f=lastPhase!==''; lastPhase=ph; if(f&&(tvOn||tab==='board'||tab==='games')) draw(); } }
   var want = nyClosed ? '' : left>0&&left<=60 ? 'n'+left : left<=0&&left>-600 ? 'hny' : '';
   if(want!==shown){ shown=want; var ny=$('ny'); ny.hidden=!want;
     if(want==='hny'){ $('win').hidden=true; ny.innerHTML=confetti()+'<div class="num hny" style="position:relative">Happy New Year!</div><div class="num big" style="position:relative;margin-top:14px">Welcome to 2027</div><button class="b" data-do="nyclose">Back to the scoreboard</button>'; }
