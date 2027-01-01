@@ -151,7 +151,7 @@ function gameResults(g, couples){
   for(var i=0;i<list.length;){
     var j=i, sum=0;
     while(j<list.length && list[j].score===list[i].score){ sum+=pointsFor(j+1); j++; }
-    for(var k=i;k<j;k++){ list[k].place=i+1; list[k].pts=Math.round(sum/(j-i)*g.x*10)/10; }
+    for(var k=i;k<j;k++){ list[k].place=i+1; list[k].pts=Math.round((g.kid?sum/(j-i):g.mode==='high'?list[k].score:list.length-(i+j-1)/2)*g.x*10)/10; }
     i=j;
   }
   return list;
@@ -425,9 +425,9 @@ function pot(){
   var n=S.couples.length, p=payouts(n,S.split);
   return K('<div class="card"><div class="soft">'+n+' couple'+(n===1?'':'s')+' at $'+ENTRY+' each</div><div class="num" style="font-size:76px;line-height:1">$'+n*ENTRY+'</div></div>'+
     (p.length>1?'<h2>How the pot splits</h2><div class="card"><table>'+splitRows(p)+'</table></div>':'')+
-    '<h2>How points work</h2><p>Every game pays the same Cup Points, whether the game itself scores to 1 or to 1,000. Only your finish counts.</p><div class="card"><table>'+
+    (kidsOn?'<h2>How points work</h2><p>Every game pays the same Cup Points, whether the game itself scores to 1 or to 1,000. Only your finish counts.</p><div class="card"><table>'+
     POINTS.slice(0,Math.max(5,Math.min(n,POINTS.length))).map(function(v,i){return '<tr><td>'+ord(i+1)+'</td><td>'+v+'</td></tr>';}).join('')+'</table></div>'+
-    '<p>If couples tie in a game, they share the points for those places. Double points games count twice. Sit a game out and you get 0.</p>'+
+    '<p>If couples tie in a game, they share the points for those places. Double points games count twice. Sit a game out and you get 0.</p>':'<h2>How points work</h2><p>The number is the number. Whatever a couple scores in a game is what they get, so 60 points in the game is 60 points in the standings.</p><p>Timed games are the exception, because the fastest time wins. Those go by place: with nine couples, 1st gets 9 points, 2nd gets 8, and last gets 1. Sit a game out and you get 0.</p>')+
     '<p>If couples tie overall, most 1st place finishes wins, then most 2nds, and so on, then who did better in the last game. If they are still tied, they split the prize money for those places.</p>');
 }
 function splitBox(){
@@ -501,7 +501,7 @@ function gameForm(g){
    '<label for="g3">How it’s played</label><textarea id="g3" name="how" maxlength="1200" placeholder="Type the rules, or take a picture of them below">'+h(g.how)+'</textarea><div id="rules">'+rulesBox()+'</div>'+
    '<label for="g4">How you keep score in this game</label><textarea id="g4" name="scoring" maxlength="500" placeholder="Example: 1 point for every right answer">'+h(g.scoring)+'</textarea>'+
    '<label for="g5">How do you know who won?</label><select id="g5" name="mode">'+opt('high','Highest score wins',g.mode)+opt('low','Lowest score wins',g.mode)+opt('win',K('Some couples win, the rest lose'),g.mode)+opt('place','I’ll enter 1st, 2nd, 3rd…',g.mode)+'</select>'+
-   '<label for="g6">Cup Points</label><select id="g6" name="x">'+opt(1,'Same as every other game',g.x)+opt(2,'Double, for a big finale',g.x)+'</select><p class="soft small">The app keeps this fair for you. Whatever the score is, 1st gets 100, then 80, 65, 53 and down. Anyone who ties or wins together splits the points for those places, so no game is worth more than another.</p>'+
+   '<label for="g6">Cup Points</label><select id="g6" name="x">'+opt(1,'Same as every other game',g.x)+opt(2,'Double, for a big finale',g.x)+'</select><p class="soft small">'+(kidsOn?'':'Highest score wins: couples get exactly the number you enter. Lowest score wins: they get points by place, most for 1st and 1 for last.')+'</p><p class="soft small"'+(kidsOn?'':' hidden')+'>The app keeps this fair for you. Whatever the score is, 1st gets 100, then 80, 65, 53 and down. Anyone who ties or wins together splits the points for those places, so no game is worth more than another.</p>'+
    '<div class="btns"><button class="b">Save game</button>'+CANCEL+(isNew?'':'<button type="button" class="b alt" data-do="delgame" data-id="'+g.id+'">Remove game</button>')+'</div></form>');
 }
 var WL=['0','1',''], WLT=['Lost','Won','Didn’t play'];
